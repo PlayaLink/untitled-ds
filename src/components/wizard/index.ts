@@ -32,3 +32,5 @@ export {
   type WizardModalBackButtonProps,
   type WizardModalNextButtonProps,
 } from './wizard-modal'
+
+export { WizardPage, type WizardPageProps, type WizardPageStep } from './wizard-page'

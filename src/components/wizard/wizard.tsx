@@ -132,6 +132,8 @@ const Progress = ({ showNumbers = false, showTitles = false, className, ...props
   return (
     <div
       className={cx('flex items-center justify-center gap-2', className)}
+      role="list"
+      aria-label="Steps"
       {...props}
       data-untitled-ds='Progress'>
       {steps.map((step, index) => {
@@ -139,7 +141,7 @@ const Progress = ({ showNumbers = false, showTitles = false, className, ...props
         const isCompleted = index < currentStepIndex
 
         return (
-          <div key={step.id} className="flex items-center gap-2">
+          <div key={step.id} role="listitem" aria-current={isActive ? 'step' : undefined} aria-label={`Step ${index + 1}: ${step.title}`} className="flex shrink-0 items-center gap-2">
             {index > 0 && <div
               className={cx('h-px w-8', isCompleted ? 'bg-brand-500' : 'bg-border-secondary')} />}
             <div className="flex flex-col items-center gap-1">

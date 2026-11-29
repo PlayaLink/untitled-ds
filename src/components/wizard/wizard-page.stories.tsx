@@ -49,7 +49,7 @@ function Example({ initialStep = 0, pending = false, initialError, long = false 
     isPending={isPending} error={error} completeLabel="Create workspace"
     steps={[
       { id: 'details', title: 'Workspace details', description: 'A narrow form. Values are owned by the application.', content: <Input label="Workspace name" value={name} onChange={setName} isRequired isInvalid={!!error} hint="Required before continuing." /> },
-      { id: 'projects', title: 'Select projects', contentWidth: 'wide', description: 'A wide table. Selection survives Back/Next because it is application-owned.', content: <div className="min-w-0 overflow-x-auto"><DataTable data={projects} columns={columns} getRowId={row => row.id} maxHeight={long ? undefined : 400} /></div> },
+      { id: 'projects', title: 'Select projects', contentWidth: 'wide', description: 'A wide table. Selection survives Back/Next because it is application-owned.', content: <div className="min-w-0 overflow-x-auto"><div className="min-w-[1040px]"><DataTable data={projects} columns={columns} getRowId={row => row.id} maxHeight={long ? undefined : 400} /></div></div> },
       { id: 'review', title: 'Review', content: <div className="space-y-4"><p>Workspace: {name || '(not entered)'}</p><p>Selected projects: {selected.length}</p><p>The first save simulates a recoverable failure. The second succeeds. No data is persisted by this example.</p>{long && Array.from({ length: 30 }, (_, i) => <p key={i}>Review section {i + 1}: Long content stays above the normal-flow navigation footer.</p>)}</div> },
     ]}
   />

@@ -10,6 +10,22 @@ const steps = [
   { id: 'review', title: 'Review', content: <p>Ready to save</p>, contentWidth: 'wide' as const },
 ]
 
+test.each([false, true])('first step omits Back, including while pending (%s)', (isPending) => {
+  render(<WizardPage title="New project" steps={steps} step={0} onStepChange={() => {}} onCancel={() => {}} onComplete={() => {}} isPending={isPending} />)
+  expect(screen.queryByRole('button', { name: 'Back', hidden: true })).toBeNull()
+  const next = screen.getByRole('button', { name: isPending ? 'Please wait…' : 'Next' })
+  expect(next.classList.contains('sm:ml-auto')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+})
+
+test('single-step wizard omits Back and keeps completion available', () => {
+  const complete = vi.fn()
+  render(<WizardPage title="New project" steps={[steps[0]]} step={0} onStepChange={() => {}} onCancel={() => {}} onComplete={complete} />)
+  expect(screen.queryByRole('button', { name: 'Back', hidden: true })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Complete' }))
+  expect(complete).toHaveBeenCalledOnce()
+})
+
 test('controlled navigation announces progress and focuses the new heading', () => {
   function Example() {
     const [step, setStep] = useState(0)
@@ -22,6 +38,7 @@ test('controlled navigation announces progress and focuses the new heading', () 
   expect(screen.getByRole('button', { name: 'Complete' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(screen.getByRole('textbox')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Back', hidden: true })).toBeNull()
 })
 
 test('validation handoff retains app-owned values while steps unmount', () => {

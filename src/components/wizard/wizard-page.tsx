@@ -87,8 +87,8 @@ function PageLayout({ title, description, steps, onNext, onComplete, onCancel,
     {isPending && <p role="status" aria-label="Pending" className="px-4 text-center text-sm text-tertiary">{pendingLabel}</p>}
     <Wizard.Footer className="border-t border-secondary px-4 py-5 sm:px-8">
       <div className="mx-auto flex w-full max-w-7xl flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <Button type="button" color="secondary" onPress={goBack} isDisabled={isFirstStep || isPending}>{backLabel}</Button>
-        <Button type="button" onPress={isLastStep ? onComplete : (onNext ?? goNext)} isDisabled={isPending || isNextDisabled} aria-describedby={error ? `${id}-error` : undefined}>
+        {!isFirstStep && <Button type="button" color="secondary" onPress={goBack} isDisabled={isPending}>{backLabel}</Button>}
+        <Button type="button" className="sm:ml-auto" onPress={isLastStep ? onComplete : (onNext ?? goNext)} isDisabled={isPending || isNextDisabled} aria-describedby={error ? `${id}-error` : undefined}>
           {isPending ? pendingLabel : isLastStep ? completeLabel : nextLabel}
         </Button>
       </div>

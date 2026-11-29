@@ -58,6 +58,9 @@ Next requests the next index through the existing Wizard controller. Providing
 `onComplete` never changes or resets the current step. Catch rejected requests and
 supply `error`; the shell does not interpret promises or own request state.
 
+Back is omitted on the first step; Cancel remains the explicit exit. The forward
+action stays right-aligned on larger screens, including when Back is absent.
+
 Set `isPending` synchronously before starting an async request. It disables Back,
 Next/final action, Cancel, and the content fieldset to prevent duplicate actions or
 mid-request edits; there is no focus trap. `isNextDisabled` gates forward actions

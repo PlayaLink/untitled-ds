@@ -28,6 +28,8 @@ export interface SelectOption {
   label: string
   /** Icon component or element to show before the label */
   iconLeading?: FC<{ className?: string }> | ReactNode
+  /** Icon after the label, in both the menu and selected value. */
+  iconTrailing?: FC<{ className?: string }> | ReactNode
   /** Avatar image URL */
   avatar?: string
   /** Show a dot before the label */
@@ -167,6 +169,7 @@ export function Select<T extends object = SelectOption>({
         )}
         {renderIcon(option.iconLeading, selectSize)}
         <span className="truncate">{option.label}</span>
+        {renderIcon(option.iconTrailing, selectSize)}
       </>
     );
   }

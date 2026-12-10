@@ -52,7 +52,7 @@ export const Overview: Story = {
       'help-circle', 'info-circle', 'mail', 'search', 'dollar-sign',
       'chevron-down', 'check', 'x-close', 'dots-vertical', 'circle',
       'circle-solid', 'square', 'square-check', 'plus', 'arrow-right', 'user',
-      'settings', 'trash', 'edit', 'copy', 'log-out',
+      'settings', 'trash', 'edit', 'copy', 'log-out', 'sun', 'moon',
     ]
     const paymentIcons: IconName[] = ['visa', 'mastercard', 'amex', 'discover']
     const brandIcons: IconName[] = ['figma', 'github']

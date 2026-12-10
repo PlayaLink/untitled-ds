@@ -29,6 +29,7 @@ import {
   faFileZipper as faFileZipperRegular,
   faStar as faStarRegular,
   faBuilding as faBuildingRegular,
+  faSun as faSunRegular,
   faMoon as faMoonRegular,
   faLightbulb as faLightbulbRegular,
 } from '@fortawesome/free-regular-svg-icons'
@@ -205,6 +206,7 @@ const iconMap = {
   'amex': faCcAmex,
   'discover': faCcDiscover,
   // Theme Icons
+  'sun': faSunRegular,
   'moon': faMoonRegular,
   'lightbulb': faLightbulbRegular,
   // Brand Icons

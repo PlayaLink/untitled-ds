@@ -5,6 +5,8 @@ import { createIcon } from '../icon'
 
 const GitHubIcon = createIcon('github')
 const FigmaIcon = createIcon('figma')
+const SunIcon = createIcon('sun')
+const MoonIcon = createIcon('moon')
 
 // Icons for demos
 const UserIcon = ({ className }: { className?: string }) => (
@@ -42,6 +44,12 @@ const iconOptions: SelectOption[] = [
   { id: 'user', label: 'Users', iconLeading: UserIcon },
   { id: 'globe', label: 'Regions', iconLeading: GlobeIcon },
   { id: 'flag', label: 'Countries', iconLeading: FlagIcon },
+]
+
+const trailingIconOptions: SelectOption[] = [
+  { id: 'light', label: 'Light mode', iconTrailing: SunIcon },
+  { id: 'dark', label: 'Dark mode', iconTrailing: MoonIcon },
+  { id: 'system', label: 'System' },
 ]
 
 const statusOptions: SelectOption[] = [
@@ -140,6 +148,24 @@ export const Overview: Story = {
           <span className="text-sm font-medium text-gray-500">With Icon Options</span>
           <div className="w-64">
             <Select options={iconOptions} label="Category" placeholder="Select category" />
+          </div>
+        </div>
+
+        {/* With Trailing Icon Options */}
+        <div className="flex flex-col gap-2" data-referenceid="select-trailing-icon-examples">
+          <span className="text-sm font-medium text-gray-500">With Trailing Icon Options</span>
+          <div className="flex items-start gap-6">
+            {sizes.map((size) => (
+              <div key={size} className="w-64">
+                <Select
+                  size={size}
+                  options={trailingIconOptions}
+                  label="Appearance"
+                  defaultSelectedKey="light"
+                  data-referenceid="select-trailing-icon-example"
+                />
+              </div>
+            ))}
           </div>
         </div>
 

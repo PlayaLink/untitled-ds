@@ -6,5 +6,6 @@ export interface DataTableColumnLabels {
   reorderColumn?: (label: string) => string
   resizeColumn?: (label: string) => string
   columnMenu?: (label: string) => string
+  /** @deprecated Visibility is managed exclusively by the column manager. */
   hideColumn?: string
 }

@@ -1240,7 +1240,7 @@ function HeaderRow<TData>({
       )
       const isUtilityCol = isUtilityColumn(header.column)
       const hasHeaderMenu = !isUtilityCol && !header.isPlaceholder && (
-        canSort || canFilter || (enableColumnVisibility && header.column.getCanHide())
+        canSort || canFilter
       )
       const isReorderable =
         enableColumnReorder && !isUtilityCol && header.column.columnDef.meta?.reorderable !== false
@@ -1318,7 +1318,6 @@ function HeaderRow<TData>({
             <ColumnHeaderMenu
               column={header.column}
               labels={columnLabels}
-              enableColumnVisibility={enableColumnVisibility}
               triggerRef={headerCellRef}
             />
           )}

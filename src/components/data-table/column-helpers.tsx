@@ -82,19 +82,17 @@ function getIntrinsicHeaderMinWidth({
   label,
   sortable,
   filterable,
-  canHide,
 }: {
   id: string
   header: string | (() => ReactNode)
   label?: string
   sortable: boolean
   filterable: boolean
-  canHide: boolean
 }) {
   const headerText = getHeaderText(header, label, id)
   const textWidth = Math.ceil(headerText.length * HEADER_TEXT_AVERAGE_WIDTH)
   const sortWidth = sortable ? HEADER_SORT_ICON_WIDTH : 0
-  const menuWidth = sortable || filterable || canHide ? HEADER_MENU_CHEVRON_WIDTH : 0
+  const menuWidth = sortable || filterable ? HEADER_MENU_CHEVRON_WIDTH : 0
   const filterBadgeWidth = filterable ? HEADER_FILTER_BADGE_WIDTH : 0
 
   return (
@@ -136,7 +134,6 @@ export function createColumn<TData>({
     label,
     sortable,
     filterable,
-    canHide: isPrimary ? false : canHide,
   })
   const resolvedMinWidth = Math.max(minWidth, intrinsicMinWidth)
   const resolvedWidth = width === undefined ? undefined : Math.max(width, resolvedMinWidth)

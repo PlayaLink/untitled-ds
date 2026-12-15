@@ -150,7 +150,7 @@ describe('DataTable column header menu', () => {
 
     expect(getMenuButton('Product')).toBeTruthy()
     expect(getMenuButton('Status')).toBeTruthy()
-    expect(getMenuButton('SKU')).toBeTruthy()
+    expect(getMenuButton('Owner')).toBeTruthy()
   })
 
   it('keeps the menu chevron hidden until header hover or menu open', () => {
@@ -462,7 +462,7 @@ describe('DataTable column header menu', () => {
     expect(getMenuButton('Status').getAttribute('data-state')).toBe('inactive')
   })
 
-  it('hides columns through the unified menu and restores them from the global manager', () => {
+  it('hides and restores columns exclusively through the global manager', () => {
     function Harness() {
       const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
 
@@ -480,18 +480,50 @@ describe('DataTable column header menu', () => {
 
     render(<Harness />)
 
-    fireEvent.click(getMenuButton('SKU'))
-    fireEvent.click(screen.getByRole('button', { name: /hide column/i }))
+    expect(screen.queryByRole('button', { name: /column menu for sku/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /manage columns/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'SKU' }))
 
     expect(screen.queryByText('A-001')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /manage columns/i }))
     expect((screen.getByRole('checkbox', { name: 'SKU' }) as HTMLInputElement).checked).toBe(false)
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'SKU' }))
 
     expect(screen.getByText('A-001')).toBeTruthy()
     expect((screen.getByRole('checkbox', { name: 'SKU' }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('keeps sort and filter menus without hide actions when visibility is enabled', () => {
+    renderTable()
+
+    fireEvent.click(getMenuButton('Owner'))
+    expect(screen.getByRole('button', { name: /sort ascending/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /sort descending/i })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /hide column/i })).toBeNull()
+    expect(screen.queryByRole('separator')).toBeNull()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    fireEvent.click(getMenuButton('Status'))
+    expect(screen.getByRole('button', { name: 'Active' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /hide column/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /sort ascending/i })).toBeNull()
+  })
+
+  it('does not render a menu for a hideable column without sorting or filtering', () => {
+    renderTable()
+
+    expect(screen.queryByRole('button', { name: /column menu for sku/i })).toBeNull()
+    const skuHeader = screen.getByText('SKU').closest('.group\\/header')
+    expect(skuHeader?.classList.contains('hover:bg-secondary-hover')).toBe(false)
+  })
+
+  it('does not reserve header-menu width solely because a column can be hidden', () => {
+    const options = { id: 'sku', header: 'SKU', accessor: 'sku' as const, sortable: false }
+    const hideable = createColumn<Item>({ ...options, canHide: true })
+    const locked = createColumn<Item>({ ...options, canHide: false })
+
+    expect(hideable.minSize).toBe(locked.minSize)
   })
 
   it('does not expose hide actions when table column visibility is disabled', () => {

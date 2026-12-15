@@ -67,7 +67,6 @@ const FILTER_SEARCH_THRESHOLD = 10
 export interface ColumnHeaderMenuProps<TData> {
   labels?: DataTableColumnLabels
   column: Column<TData, unknown>
-  enableColumnVisibility: boolean
   triggerRef?: RefObject<Element | null>
 }
 
@@ -88,7 +87,6 @@ function getSelectedValues(currentValue: unknown): string[] {
 export function ColumnHeaderMenu<TData>({
   labels,
   column,
-  enableColumnVisibility,
   triggerRef,
 }: ColumnHeaderMenuProps<TData>) {
   const [isOpen, setIsOpen] = useState(false)
@@ -99,8 +97,7 @@ export function ColumnHeaderMenu<TData>({
   const filterOptions = filterMeta?.filterOptions ?? []
   const canSort = column.getCanSort()
   const canFilter = Boolean(filterMeta?.filterable && filterOptions.length > 0 && column.getCanFilter())
-  const shouldShowHideAction = enableColumnVisibility && column.getCanHide()
-  const hasMenuActions = canSort || canFilter || (enableColumnVisibility && column.getCanHide())
+  const hasMenuActions = canSort || canFilter
 
   if (!hasMenuActions) return null
 
@@ -168,12 +165,6 @@ export function ColumnHeaderMenu<TData>({
     if (filterMode === 'select') {
       setIsOpen(false)
     }
-  }
-
-  const handleHideColumn = () => {
-    if (!column.getCanHide()) return
-    column.toggleVisibility(false)
-    setIsOpen(false)
   }
 
   const handleOpenChange = (nextIsOpen: boolean) => {
@@ -326,23 +317,6 @@ export function ColumnHeaderMenu<TData>({
                   <div className={styles.option.empty}>No options found</div>
                 )}
               </div>
-            </div>
-          )}
-
-          {shouldShowHideAction && (canSort || canFilter) && (
-            <div className={styles.divider} role="separator" />
-          )}
-
-          {shouldShowHideAction && (
-            <div className={styles.section} data-untitled-ds='ColumnHeaderMenuVisibility'>
-              <button
-                type="button"
-                className={styles.action.base}
-                onClick={handleHideColumn}
-              >
-                <Icon name="x-close" size="md" className={styles.action.icon} />
-                {labels?.hideColumn ?? "Hide column"}
-              </button>
             </div>
           )}
         </Dialog>

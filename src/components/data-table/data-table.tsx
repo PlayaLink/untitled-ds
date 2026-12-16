@@ -66,6 +66,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import { cx } from '@/utils/cx'
+import { useTableHeaderSizing } from './table-header-sizing'
 import { Checkbox } from '@/components/checkbox'
 import { ButtonUtility } from '@/components/button-utility'
 import { Dropdown } from '@/components/dropdown'
@@ -475,7 +476,7 @@ function isFirstRightPinnedColumn<TData>(
 }
 
 export function DataTable<TData>({
-  columns,
+  columns: inputColumns,
   data,
   isLoading = false,
   columnLabels,
@@ -509,6 +510,7 @@ export function DataTable<TData>({
   canDragRow,
   initialSorting,
 }: DataTableProps<TData>) {
+  const columns = useTableHeaderSizing(inputColumns)
   const detailsId = useId()
   const expansionRef = useRef(rowExpansion)
   expansionRef.current = rowExpansion

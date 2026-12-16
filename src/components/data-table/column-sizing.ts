@@ -8,7 +8,7 @@ export function getColumnLayoutWidth<TData>(
   columnSizing: ColumnSizingState
 ) {
   const dynamicWidth = columnSizing[column.id]
-  if (dynamicWidth !== undefined) return dynamicWidth
+  if (dynamicWidth !== undefined) return Math.max(dynamicWidth, column.columnDef.minSize ?? 0)
 
   const resolvedWidth = column.getSize()
   const minWidth = column.columnDef.minSize
@@ -49,7 +49,7 @@ export function getTableLayoutStyle<TData>(
   const widths = columns.map(column =>
     hasColumnLayoutWidth(column, columnSizing)
       ? getColumnLayoutWidth(column, columnSizing)
-      : 48
+      : Math.max(48, column.columnDef.minSize ?? 0)
   )
   const hasAutoColumn = columns.some(column => !hasColumnLayoutWidth(column, columnSizing))
   return {
@@ -58,7 +58,7 @@ export function getTableLayoutStyle<TData>(
       hasColumnLayoutWidth(column, columnSizing)
         ? (!hasAutoColumn && index === columns.length - 1 && isUtilityColumn(column)
           ? `minmax(${widths[index]}px, 1fr)` : `${widths[index]}px`)
-        : 'minmax(48px, 1fr)'
+        : `minmax(${widths[index]}px, 1fr)`
     ).concat(reserveColumnPicker ? ['56px'] : []).join(' '),
     minWidth: widths.reduce((sum, width) => sum + width, 0) + (reserveColumnPicker ? 56 : 0),
   }

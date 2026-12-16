@@ -22,6 +22,8 @@ declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData, TValue> {
     width?: number
+    /** Authored floor, independent of the provisional text estimate. */
+    headerMinWidth?: number
     label?: string
     isPrimary?: boolean
     filterable?: boolean
@@ -90,7 +92,8 @@ function getIntrinsicHeaderMinWidth({
   filterable: boolean
 }) {
   const headerText = getHeaderText(header, label, id)
-  const textWidth = Math.ceil(headerText.length * HEADER_TEXT_AVERAGE_WIDTH)
+  const longestWord = Math.max(...headerText.split(/\s+/).map(word => word.length))
+  const textWidth = Math.ceil(longestWord * HEADER_TEXT_AVERAGE_WIDTH)
   const sortWidth = sortable ? HEADER_SORT_ICON_WIDTH : 0
   const menuWidth = sortable || filterable ? HEADER_MENU_CHEVRON_WIDTH : 0
   const filterBadgeWidth = filterable ? HEADER_FILTER_BADGE_WIDTH : 0
@@ -180,10 +183,7 @@ export function createColumn<TData>({
     id,
     // For sorting to work, we need accessorKey or accessorFn
     ...getSortAccessor(),
-    header:
-      typeof header === 'function'
-        ? header
-        : () => <span className="text-xs font-semibold text-tertiary">{header}</span>,
+    header,
     cell: ({ row }) => {
       const value = typeof accessor === 'function' ? accessor(row.original) : row.original[accessor]
       return (
@@ -208,6 +208,7 @@ export function createColumn<TData>({
     ...(filterable && filterValue ? { accessorFn: getFilterAccessorFn() } : {}),
     meta: {
       width: resolvedWidth,
+      headerMinWidth: minWidth,
       label: label ?? (typeof header === 'string' ? header : undefined),
       isPrimary,
       filterable,

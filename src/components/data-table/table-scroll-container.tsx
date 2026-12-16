@@ -3,6 +3,8 @@
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cx } from '@/utils/cx'
 
+export const headerBand = 'h-[44px] border-b border-secondary bg-secondary'
+
 interface TableScrollContainerProps {
   children: ReactNode
   scrollRef: RefObject<HTMLDivElement | null>
@@ -61,10 +63,18 @@ export function TableScrollContainer({ children, scrollRef, fillHeight, style }:
 
   return (
     <div className={cx('relative min-w-0', fillHeight && 'flex min-h-0 flex-1 flex-col')}>
+      {/* Elastic scrolling can move the entire header beyond either edge.
+          Keep its surface and divider behind the viewport, outside the scroll layer. */}
+      <div
+        aria-hidden="true"
+        data-untitled-ds="TableHeaderBackdrop"
+        className={cx('pointer-events-none absolute top-0', headerBand)}
+        style={{ left: edges.leftInset, right: edges.rightInset }}
+      />
       <div
         ref={scrollRef}
         data-untitled-ds="TableScrollViewport"
-        className={cx('overflow-auto', fillHeight && 'min-h-0 flex-1')}
+        className={cx('relative overflow-auto', fillHeight && 'min-h-0 flex-1')}
         style={style}
       >
         {children}

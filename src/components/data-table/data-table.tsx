@@ -74,7 +74,7 @@ import { Icon } from '@/components/icon'
 import { anchorDisclosure, DisclosureChevron, DisclosurePanel, disclosureSummary } from './row-disclosure'
 import { Pagination, type PaginationProps } from '@/components/pagination'
 import { TableActionsBar, type TableAction } from './table-actions-bar'
-import { TableScrollContainer } from './table-scroll-container'
+import { headerBand, TableScrollContainer } from './table-scroll-container'
 import { createActionsColumn } from './column-helpers'
 import { ColumnHeaderMenu } from './column-header-menu'
 import { ColumnVisibilityDropdown, hasHideableColumns } from './column-visibility-dropdown'
@@ -1424,7 +1424,7 @@ function HeaderRow<TData>({
           <div
             role={semanticRows ? 'row' : undefined}
             style={layoutStyle}
-            className="flex h-[44px] w-full min-w-max items-center border-b border-secondary bg-secondary">
+            className={cx('flex w-full min-w-max items-center', headerBand)}>
             {headerCells}
             {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
               <div
@@ -1446,7 +1446,7 @@ function HeaderRow<TData>({
     <div
       role={semanticRows ? 'row' : undefined}
       style={layoutStyle}
-            className="flex h-[44px] w-full min-w-max items-center border-b border-secondary bg-secondary"
+      className={cx('flex w-full min-w-max items-center', headerBand)}
       data-untitled-ds='HeaderRow'>
       {headerCells}
       {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (

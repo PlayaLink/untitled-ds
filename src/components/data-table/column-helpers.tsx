@@ -6,7 +6,7 @@
  */
 
 import { type ReactNode } from 'react'
-import { type ColumnDef, type Row, type FilterFnOption } from '@tanstack/react-table'
+import { type CellContext, type ColumnDef, type Row, type FilterFnOption } from '@tanstack/react-table'
 import { Checkbox } from '@/components/checkbox'
 
 /**
@@ -21,6 +21,7 @@ export interface FilterOption {
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData, TValue> {
+    renderValue?(row: TData): ReactNode
     width?: number
     /** Authored floor, independent of the provisional text estimate. */
     headerMinWidth?: number
@@ -108,6 +109,16 @@ function getIntrinsicHeaderMinWidth({
   )
 }
 
+// A stable component type keeps an active editor mounted when a parent rebuilds columns.
+function StandardCell<TData>({ row, column }: CellContext<TData, unknown>) {
+  const meta = column.columnDef.meta
+  return (
+    <span className={meta?.isPrimary ? 'text-sm font-medium text-primary' : 'text-sm text-tertiary'}>
+      {meta?.renderValue?.(row.original)}
+    </span>
+  )
+}
+
 /**
  * Helper to create a standard data column
  */
@@ -184,16 +195,7 @@ export function createColumn<TData>({
     // For sorting to work, we need accessorKey or accessorFn
     ...getSortAccessor(),
     header,
-    cell: ({ row }) => {
-      const value = typeof accessor === 'function' ? accessor(row.original) : row.original[accessor]
-      return (
-        <span
-          className={isPrimary ? 'text-sm font-medium text-primary' : 'text-sm text-tertiary'}
-        >
-          {value as ReactNode}
-        </span>
-      )
-    },
+    cell: StandardCell,
     // TanStack Table sizing properties
     size: resolvedWidth,
     minSize: resolvedMinWidth,
@@ -207,6 +209,7 @@ export function createColumn<TData>({
     // Override accessorFn for filtering if filterValue is provided
     ...(filterable && filterValue ? { accessorFn: getFilterAccessorFn() } : {}),
     meta: {
+      renderValue: row => typeof accessor === 'function' ? accessor(row) : row[accessor] as ReactNode,
       width: resolvedWidth,
       headerMinWidth: minWidth,
       label: label ?? (typeof header === 'string' ? header : undefined),

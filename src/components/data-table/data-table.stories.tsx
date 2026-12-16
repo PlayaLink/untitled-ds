@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import type { ColumnFiltersState, ColumnOrderState, SortingState, VisibilityState } from '@tanstack/react-table'
 import { DataTable, type DataTableProps } from './data-table'
 import { createColumn, createSelectColumn } from './column-helpers'
+import { EditableCell } from './editable-cell'
 import { Button } from '../button'
 import { createIcon } from '../icon'
 
@@ -323,9 +324,52 @@ const columnVisibilityColumns = [
 // OVERVIEW
 // =============================================================================
 
+function InlineEditingExample() {
+  const [rows, setRows] = useState([
+    { sku: '9010050028', quantity: 5, description: 'Dining table base' },
+    { sku: '8110309640', quantity: 12, description: 'Oak dining chair' },
+  ])
+  type Item = (typeof rows)[number]
+  return (
+    <div className="flex flex-col gap-4" style={{ maxWidth: 720 }}>
+      <div>
+        <h3 className="text-lg font-semibold text-primary">Inline editing</h3>
+        <p className="text-sm text-tertiary">
+          Select a total to edit it. Press Enter or click away to save, or Escape to cancel.
+        </p>
+      </div>
+      <DataTable
+        data={rows}
+        getRowId={row => row.sku}
+        columns={[
+          createColumn<Item>({ id: 'sku', header: 'SKU', accessor: 'sku', isPrimary: true, width: 160 }),
+          createColumn<Item>({
+            id: 'quantity', header: 'Total expected', width: 180, sortValue: 'quantity',
+            accessor: row => (
+              <EditableCell
+                label={`total expected for ${row.sku}`}
+                value={String(row.quantity)}
+                inputMode="numeric"
+                validate={value => /^\d+$/.test(value) && Number(value) > 0 && Number.isSafeInteger(Number(value))
+                  ? undefined : 'Enter a positive whole number.'}
+                onSave={async value => {
+                  await new Promise(resolve => setTimeout(resolve, 500))
+                  setRows(items => items.map(item => item.sku === row.sku ? { ...item, quantity: Number(value) } : item))
+                }}
+              />
+            ),
+          }),
+          createColumn<Item>({ id: 'description', header: 'Description', accessor: 'description' }),
+        ]}
+      />
+    </div>
+  )
+}
+
 export const Overview: Story = {
   render: () => (
     <div className="flex flex-col gap-12 px-4 pb-12 pt-8">
+      <InlineEditingExample />
       <div className="flex min-w-0 flex-col gap-4" style={{ maxWidth: 640 }}>
         <div>
           <h3 className="text-lg font-semibold text-primary">Horizontal Scroll Shadows</h3>

@@ -130,7 +130,7 @@ const meta: Meta<typeof DataTable> = {
     },
     pinUtilityColumns: {
       control: 'boolean',
-      description: 'Keep row actions and the column manager pinned to the right edge',
+      description: 'Pin row actions to the right edge. The column manager is always pinned.',
       table: { category: 'Behavior' },
     },
     enableRowReorder: {
@@ -385,7 +385,7 @@ export const Overview: Story = {
           <h3 className="text-lg font-semibold text-primary">Horizontal Scroll Shadows</h3>
           <p className="text-sm text-tertiary">
             Scroll sideways to reveal more columns. A shadow marks each edge with hidden content.
-            The column manager and row actions scroll with the columns in this example.
+            The column manager stays on the right while row actions scroll with the columns.
             Try both light and dark themes.
           </p>
         </div>

@@ -59,7 +59,8 @@ export function getTableLayoutStyle<TData>(
         ? (!hasAutoColumn && index === columns.length - 1 && isUtilityColumn(column)
           ? `minmax(${widths[index]}px, 1fr)` : `${widths[index]}px`)
         : `minmax(${widths[index]}px, 1fr)`
-    ).concat(reserveColumnPicker ? ['56px'] : []).join(' '),
+    // With only fixed columns, let the picker track absorb the unused space.
+    ).concat(reserveColumnPicker ? [hasAutoColumn ? '56px' : 'minmax(56px, 1fr)'] : []).join(' '),
     minWidth: widths.reduce((sum, width) => sum + width, 0) + (reserveColumnPicker ? 56 : 0),
   }
 }

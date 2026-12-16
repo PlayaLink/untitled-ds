@@ -82,7 +82,7 @@ function getButtonIconName(button: HTMLElement) {
 }
 
 describe('DataTable row actions', () => {
-  it('defaults to horizontal, unpinned actions and column controls', () => {
+  it('pins only the column manager by default', () => {
     render(
       <DataTable columns={columns} data={data} getRowId={row => row.id}
         enableColumnVisibility
@@ -94,15 +94,15 @@ describe('DataTable row actions', () => {
     for (const button of [manager, action]) {
       expect(getButtonIconName(button)).toBe('ellipsis')
     }
-    for (const cell of [manager.parentElement, action.parentElement?.parentElement]) {
-      expect(cell?.classList.contains('sticky')).toBe(false)
-      expect(cell?.style.right).toBe('')
-    }
+    expect(manager.parentElement?.classList.contains('sticky')).toBe(true)
+    expect(manager.parentElement?.style.right).toBe('0px')
+    expect(manager.parentElement?.classList.contains('ml-auto')).toBe(true)
+    expect(action.parentElement?.parentElement?.classList.contains('sticky')).toBe(false)
   })
 
   it.each([
     [false, false], [false, true], [true, false], [true, true],
-  ])('can unpin both controls (column reorder %s, row reorder %s)', (enableColumnReorder, enableRowReorder) => {
+  ])('keeps the column manager pinned with scrolling row actions (column reorder %s, row reorder %s)', (enableColumnReorder, enableRowReorder) => {
     render(
       <DataTable
         columns={columns}
@@ -119,21 +119,20 @@ describe('DataTable row actions', () => {
     )
     const manager = screen.getByRole('button', { name: 'Manage columns' })
     const action = screen.getByRole('button', { name: 'Actions for Alpha' })
-    for (const cell of [manager.parentElement, action.parentElement?.parentElement]) {
-      expect(cell?.classList.contains('sticky')).toBe(false)
-      expect(cell?.style.right).toBe('')
-      expect(cell?.classList.contains('px-2')).toBe(true)
-    }
+    expect(manager.parentElement?.classList.contains('sticky')).toBe(true)
+    expect(manager.parentElement?.style.right).toBe('0px')
+    expect(manager.parentElement?.classList.contains('ml-auto')).toBe(true)
+    expect(action.parentElement?.parentElement?.classList.contains('sticky')).toBe(false)
     expect(manager.parentElement?.classList.contains('justify-center')).toBe(true)
     expect(action.parentElement?.classList.contains('justify-center')).toBe(true)
     fireEvent.click(manager)
     expect(within(getVisibilityOptions()).getByRole('checkbox', { name: 'Status' })).toBeTruthy()
   })
 
-  it.each([false, true])('can unpin a standalone column manager (column reorder %s)', enableColumnReorder => {
+  it.each([false, true])('pins a standalone column manager (column reorder %s)', enableColumnReorder => {
     render(
       <DataTable
-        columns={columns}
+        columns={columns.map(column => ({ ...column, meta: { ...column.meta, width: 120 } }))}
         data={data}
         getRowId={row => row.id}
         enableColumnVisibility
@@ -142,8 +141,9 @@ describe('DataTable row actions', () => {
       />
     )
     const manager = screen.getByRole('button', { name: 'Manage columns' })
-    expect(manager.parentElement?.classList.contains('sticky')).toBe(false)
-    expect(manager.parentElement?.classList.contains('right-0')).toBe(false)
+    expect(manager.parentElement?.classList.contains('sticky')).toBe(true)
+    expect(manager.parentElement?.parentElement?.style.gridTemplateColumns).toMatch(/minmax\(56px, 1fr\)$/)
+    expect(manager.parentElement?.classList.contains('right-0')).toBe(true)
   })
 
   it('can explicitly pin managed actions and dispatches menu actions with row context', () => {

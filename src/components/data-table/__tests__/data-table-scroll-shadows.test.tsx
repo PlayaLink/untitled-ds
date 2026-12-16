@@ -91,6 +91,33 @@ describe('DataTable horizontal scroll shadows', () => {
     }
   })
 
+  it('extends the hovered summary across both bounce edges and follows vertical scrolling', () => {
+    render(<DataTable columns={columns} data={data} getRowId={row => row.name} rowExpansion={{
+      expandedRowId: null, onExpandedRowChange: vi.fn(),
+      getLabel: () => 'Show details', renderDetails: () => 'Details',
+    }} />)
+    const row = viewport().querySelector<HTMLElement>('[data-expansion-row]')!
+    const backdrop = document.querySelector<HTMLElement>('[data-untitled-ds="TableRowBackdrop"]')!
+    const band = backdrop.parentElement!
+    expect(band.parentElement).toBe(viewport().parentElement)
+    expect(backdrop.hidden).toBe(true)
+    let top = 120
+    vi.spyOn(viewport(), 'getBoundingClientRect').mockReturnValue({ top: 20 } as DOMRect)
+    vi.spyOn(row, 'getBoundingClientRect').mockImplementation(() => ({ top, height: 64 } as DOMRect))
+    fireEvent.pointerOver(row.firstElementChild!)
+    expect(backdrop.hidden).toBe(false)
+    expect(backdrop.style.height).toBe('64px')
+    for (left of [-24, 424]) {
+      top -= 10
+      fireEvent.scroll(viewport())
+      expect(backdrop.style.top).toBe(`${top - 20}px`)
+      expect(band.style.left).toBe('0px')
+      expect(band.style.right).toBe('12px')
+    }
+    fireEvent.pointerOut(row)
+    expect(backdrop.hidden).toBe(true)
+  })
+
   it('shows only edges with more content and leaves scrolling and controls interactive', () => {
     render(<DataTable columns={columns} data={data} enableColumnVisibility />)
     expect(shadow('left')).toBeNull()

@@ -207,7 +207,7 @@ interface DataTableBaseProps<TData> {
   ) => void
   /** Enable the column visibility manager in the header band */
   enableColumnVisibility?: boolean
-  /** Keep right-edge utility columns and the column manager visible while scrolling. Defaults to false. */
+  /** Pin right-edge utility columns. The column manager stays pinned regardless. */
   pinUtilityColumns?: boolean
   /** Controlled column visibility state (for persistence) */
   columnVisibility?: VisibilityState
@@ -1136,7 +1136,7 @@ function HeaderRow<TData>({
     shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader)
   const rightPinnedColumns = pinUtilityColumns
     ? getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
-    : []
+    : shouldPlaceColumnVisibilityInUtilityHeader ? [rightmostVisibleColumn] : []
   const [activeResizeColumnId, setActiveResizeColumnId] = useState<string | null>(null)
   const headerCellRefs = useRef<Record<string, RefObject<Element | null>>>({})
   const headerCellRefCallbacks = useRef<Record<string, (node: HTMLDivElement | null) => void>>({})
@@ -1412,6 +1412,14 @@ function HeaderRow<TData>({
     })
   )
 
+  const standaloneManager = shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
+    <div
+      className="sticky right-0 z-20 ml-auto flex h-full shrink-0 items-center justify-center bg-secondary"
+      style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
+      <ColumnVisibilityDropdown table={table} labels={columnLabels} />
+    </div>
+  )
+
   if (enableColumnReorder) {
     return (
       <DndContext
@@ -1426,16 +1434,7 @@ function HeaderRow<TData>({
             style={layoutStyle}
             className={cx('flex w-full min-w-max items-center', headerBand)}>
             {headerCells}
-            {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
-              <div
-                className={cx(
-                  'ml-auto flex h-full shrink-0 items-center justify-center bg-secondary',
-                  pinUtilityColumns && 'sticky right-0 z-20'
-                )}
-                style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
-                <ColumnVisibilityDropdown table={table} labels={columnLabels} />
-              </div>
-            )}
+            {standaloneManager}
           </div>
         </SortableContext>
       </DndContext>
@@ -1449,16 +1448,7 @@ function HeaderRow<TData>({
       className={cx('flex w-full min-w-max items-center', headerBand)}
       data-untitled-ds='HeaderRow'>
       {headerCells}
-      {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
-        <div
-          className={cx(
-            'ml-auto flex h-full shrink-0 items-center justify-center bg-secondary',
-            pinUtilityColumns && 'sticky right-0 z-20'
-          )}
-          style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
-          <ColumnVisibilityDropdown table={table} labels={columnLabels} />
-        </div>
-      )}
+      {standaloneManager}
     </div>
   );
 }

@@ -326,8 +326,8 @@ const columnVisibilityColumns = [
 
 function InlineEditingExample() {
   const [rows, setRows] = useState([
-    { sku: '9010050028', quantity: 5, description: 'Dining table base' },
-    { sku: '8110309640', quantity: 12, description: 'Oak dining chair' },
+    { sku: '9010050028', quantity: 5, color: 'Oak', description: 'Dining table base' },
+    { sku: '8110309640', quantity: 12, color: 'Walnut', description: 'Dining chair' },
   ])
   type Item = (typeof rows)[number]
   return (
@@ -335,7 +335,7 @@ function InlineEditingExample() {
       <div>
         <h3 className="text-lg font-semibold text-primary">Inline editing</h3>
         <p className="text-sm text-tertiary">
-          Select a total to edit it. Press Enter or click away to save, or Escape to cancel.
+          Select a total or description to edit it, or choose a color. Press Enter or click away to save, or Escape to cancel.
         </p>
       </div>
       <DataTable
@@ -359,7 +359,17 @@ function InlineEditingExample() {
               />
             ),
           }),
-          createColumn<Item>({ id: 'description', header: 'Description', accessor: 'description' }),
+          ...(['description', 'color'] as const).map(key => createColumn<Item>({
+            id: key, header: key === 'color' ? 'Color' : 'Description', sortValue: key,
+            accessor: row => (
+              <EditableCell
+                label={`${key} for ${row.sku}`}
+                value={row[key]}
+                options={key === 'color' ? ['Oak', 'Walnut', 'Black'].map(id => ({ id, label: id })) : undefined}
+                onSave={value => setRows(items => items.map(item => item.sku === row.sku ? { ...item, [key]: value } : item))}
+              />
+            ),
+          })),
         ]}
       />
     </div>

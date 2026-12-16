@@ -194,6 +194,7 @@ export {
 } from './components/empty-state'
 
 // Data Table
+export { anchorDisclosure, DisclosureChevron, DisclosurePanel, disclosureSummary } from './components/data-table/row-disclosure'
 export { DataTable, createColumn, createSelectColumn, createActionsColumn, TableActionsBar } from './components/data-table'
 export type {
   DataTableProps,

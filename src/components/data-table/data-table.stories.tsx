@@ -923,8 +923,9 @@ function InlineDetailsExample() {
         Inline details (paginated data)
       </h3>
       <p className="text-sm text-tertiary">
-        Row details grow naturally. Use this non-virtualized mode for small
-        server-paginated pages.
+        Open a row with Enter, Space, or a click. The summary and details
+        share a continuous rail. Switch rows to check scroll position, or
+        enable reduced motion to skip the transition.
       </p>
       <DataTable
         columns={overviewColumns}
@@ -939,8 +940,20 @@ function InlineDetailsExample() {
           getLabel: (row) => `Details for ${row.original.name}`,
           renderDetails: (row) => (
             <div className="p-6 text-sm text-secondary">
-              Stock evidence for {row.original.name}. This area can contain
-              forms, timelines, or asynchronously loaded content.
+              {row.index === 0 ? (
+                <ul className="divide-y divide-secondary">
+                  <li className="py-2">Received · 12 units</li>
+                  <li className="py-2">Inspected · 8 units</li>
+                </ul>
+              ) : row.index === 1 ? (
+                'No stock movements recorded.'
+              ) : (
+                <table className="w-full text-left">
+                  <caption className="text-left font-medium">Stock by location</caption>
+                  <thead><tr><th>Location</th><th>Units</th></tr></thead>
+                  <tbody><tr><td>Warehouse</td><td>12</td></tr></tbody>
+                </table>
+              )}
             </div>
           ),
         }}

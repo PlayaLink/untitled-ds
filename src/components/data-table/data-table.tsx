@@ -70,6 +70,7 @@ import { Checkbox } from '@/components/checkbox'
 import { ButtonUtility } from '@/components/button-utility'
 import { Dropdown } from '@/components/dropdown'
 import { Icon } from '@/components/icon'
+import { anchorDisclosure, DisclosureChevron, DisclosurePanel, disclosureSummary } from './row-disclosure'
 import { Pagination, type PaginationProps } from '@/components/pagination'
 import { TableActionsBar, type TableAction } from './table-actions-bar'
 import { TableScrollContainer } from './table-scroll-container'
@@ -535,9 +536,12 @@ export function DataTable<TData>({
         return <button type="button" data-referenceid="table-row-disclosure" id={expansion.getTriggerId?.(row)}
           aria-label={expansion.getLabel(row)} aria-expanded={expanded}
           aria-controls={expanded ? `${detailsId}-${row.id}` : undefined}
-          onClick={() => expansion.onExpandedRowChange(expanded ? null : row.id)}
-          className="mx-auto flex size-9 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-border-brand">
-          <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size="sm" />
+          onClick={event => {
+            anchorDisclosure(event.currentTarget.closest<HTMLElement>('[data-expansion-row]')!)
+            expansion.onExpandedRowChange(expanded ? null : row.id)
+          }}
+          className="mx-auto flex size-10 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-border-brand">
+          <DisclosureChevron expanded={expanded} />
         </button>
       }, { id: 'rowDetails', width: 60 }),
     ] : columnsWithRowActions
@@ -859,7 +863,7 @@ export function DataTable<TData>({
           isUtilityCol ? 'px-2' : 'px-6',
           hasExplicitWidth ? 'shrink-0' : 'flex-1',
           isRightPinned && 'sticky z-10',
-          isRightPinned && (row.getIsSelected() ? 'bg-secondary' : 'bg-primary'),
+          isRightPinned && (row.getIsSelected() || rowExpansion?.expandedRowId === row.id ? 'bg-secondary' : 'bg-primary'),
           isRightPinned &&
             isFirstRightPinnedColumn(cell.column, rightPinnedColumns) &&
             'ml-auto'
@@ -1023,17 +1027,19 @@ export function DataTable<TData>({
               const expanded = rowExpansion.expandedRowId === row.id
               return <Fragment key={row.id}>
                 <div role="row" data-referenceid="table-summary-row" data-expansion-row={row.id}
-                  className={cx('w-full min-w-max cursor-pointer border-b border-secondary',
-                    expanded ? 'bg-brand-50 dark:bg-brand-950' : 'hover:bg-secondary')}
+                  className={cx('w-full min-w-max cursor-pointer', disclosureSummary(expanded))}
                   style={{ ...layoutStyle, minHeight: rowHeight }}
                   onClick={event => {
                     if ((event.target as HTMLElement).closest('a, button, input, select, textarea, [role="button"]')) return
+                    anchorDisclosure(event.currentTarget)
                     rowExpansion.onExpandedRowChange(expanded ? null : row.id)
                   }}>
                   {renderCells(row)}
                 </div>
-                {expanded && <div role="row"><div role="cell" aria-colspan={table.getVisibleLeafColumns().length}
-                  id={`${detailsId}-${row.id}`}>{rowExpansion.renderDetails(row)}</div></div>}
+                <DisclosurePanel layout="table" expanded={expanded}
+                  columnCount={table.getVisibleLeafColumns().length} id={`${detailsId}-${row.id}`}>
+                  {expanded && rowExpansion.renderDetails(row)}
+                </DisclosurePanel>
               </Fragment>
             })}
           </div>

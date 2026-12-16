@@ -72,6 +72,7 @@ import { Dropdown } from '@/components/dropdown'
 import { Icon } from '@/components/icon'
 import { Pagination, type PaginationProps } from '@/components/pagination'
 import { TableActionsBar, type TableAction } from './table-actions-bar'
+import { TableScrollContainer } from './table-scroll-container'
 import { createActionsColumn } from './column-helpers'
 import { ColumnHeaderMenu } from './column-header-menu'
 import { ColumnVisibilityDropdown, hasHideableColumns } from './column-visibility-dropdown'
@@ -204,6 +205,8 @@ interface DataTableBaseProps<TData> {
   ) => void
   /** Enable the column visibility manager in the header band */
   enableColumnVisibility?: boolean
+  /** Keep right-edge utility columns and the column manager visible while scrolling. Defaults to false. */
+  pinUtilityColumns?: boolean
   /** Controlled column visibility state (for persistence) */
   columnVisibility?: VisibilityState
   /** Initial column visibility state (uncontrolled; useful for defaults) */
@@ -496,6 +499,7 @@ export function DataTable<TData>({
   columnOrder: controlledColumnOrder,
   onColumnOrderChange,
   enableColumnVisibility = false,
+  pinUtilityColumns = false,
   columnVisibility: controlledColumnVisibility,
   defaultColumnVisibility,
   onColumnVisibilityChange,
@@ -780,7 +784,9 @@ export function DataTable<TData>({
   const { rows } = table.getRowModel()
   const selectedRows = table.getSelectedRowModel().rows
   const selectedCount = selectedRows.length
-  const rightPinnedColumns = getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
+  const rightPinnedColumns = pinUtilityColumns
+    ? getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
+    : []
 
   // Virtualizer — skipped when row reorder is enabled (all rows render directly)
   const rowVirtualizer = useVirtualizer({
@@ -835,6 +841,7 @@ export function DataTable<TData>({
   )
   const renderCells = (row: Row<TData>) => row.getVisibleCells().map((cell) => {
     const hasExplicitWidth = hasColumnLayoutWidth(cell.column, columnSizing)
+    const isUtilityCol = isUtilityColumn(cell.column)
     const layoutWidth = getColumnLayoutWidth(cell.column, columnSizing)
     const rightPinnedOffset = getRightPinnedColumnOffset(
       cell.column,
@@ -848,7 +855,8 @@ export function DataTable<TData>({
         role={rowExpansion ? 'cell' : undefined}
         key={cell.id}
         className={cx(
-          'flex h-full min-w-0 items-center overflow-hidden px-6 py-4',
+          'flex h-full min-w-0 items-center overflow-hidden py-4',
+          isUtilityCol ? 'px-2' : 'px-6',
           hasExplicitWidth ? 'shrink-0' : 'flex-1',
           isRightPinned && 'sticky z-10',
           isRightPinned && (row.getIsSelected() ? 'bg-secondary' : 'bg-primary'),
@@ -861,7 +869,7 @@ export function DataTable<TData>({
           flexShrink: hasExplicitWidth ? 0 : undefined,
           right: rightPinnedOffset,
         }}>
-        <div className="w-full min-w-0">
+        <div className={cx('w-full min-w-0', isUtilityCol && 'flex items-center justify-center')}>
           {flexRender(cell.column.columnDef.cell, cell.getContext())}
         </div>
       </div>
@@ -905,9 +913,9 @@ export function DataTable<TData>({
         />
       )}
       {/* Scrollable container for both header and body */}
-      <div
-        ref={tableContainerRef}
-        className={cx('overflow-auto', useFlexLayout && 'min-h-0 flex-1')}
+      <TableScrollContainer
+        scrollRef={tableContainerRef}
+        fillHeight={useFlexLayout}
         style={{
           maxHeight:
             typeof maxHeight === 'number'
@@ -925,6 +933,7 @@ export function DataTable<TData>({
             columnResizeMode={columnResizeMode}
             enableColumnReorder={enableColumnReorder}
             enableColumnVisibility={enableColumnVisibility}
+            pinUtilityColumns={pinUtilityColumns}
             sensors={columnSensors}
             columnOrder={columnOrder}
             restrictToHorizontalAxis={restrictToHorizontalAxis}
@@ -967,13 +976,14 @@ export function DataTable<TData>({
 
                       // Drag column gets its own compact padding
                       const isDragCol = cell.column.id === DRAG_COLUMN_ID
+                      const isUtilityCol = isUtilityColumn(cell.column)
 
                       return (
                         <div
                           key={cell.id}
                           className={cx(
                             'flex h-full min-w-0 items-center overflow-hidden',
-                            isDragCol ? 'justify-center px-2' : 'px-6 py-4',
+                            isDragCol ? 'justify-center px-2' : isUtilityCol ? 'px-2 py-4' : 'px-6 py-4',
                             hasExplicitWidth ? 'shrink-0' : 'flex-1',
                             isRightPinned && 'sticky z-10',
                             isRightPinned && (row.getIsSelected() ? 'bg-secondary' : 'bg-primary'),
@@ -986,7 +996,7 @@ export function DataTable<TData>({
                             flexShrink: hasExplicitWidth ? 0 : undefined,
                             right: rightPinnedOffset,
                           }}>
-                          <div className="w-full min-w-0">
+                          <div className={cx('w-full min-w-0', isUtilityCol && 'flex items-center justify-center')}>
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </div>
                         </div>
@@ -1052,7 +1062,7 @@ export function DataTable<TData>({
             })}
           </div>
         )}
-      </div>
+      </TableScrollContainer>
       {/* Pagination footer */}
       {paginationFooter}
     </div>
@@ -1072,6 +1082,7 @@ interface HeaderRowProps<TData> {
   columnResizeMode: 'onChange' | 'onEnd'
   enableColumnReorder: boolean
   enableColumnVisibility: boolean
+  pinUtilityColumns: boolean
   sensors: SensorDescriptor<SensorOptions>[]
   columnOrder: ColumnOrderState
   restrictToHorizontalAxis: Modifier
@@ -1101,6 +1112,7 @@ function HeaderRow<TData>({
   columnResizeMode,
   enableColumnReorder,
   enableColumnVisibility,
+  pinUtilityColumns,
   sensors,
   columnOrder,
   restrictToHorizontalAxis,
@@ -1114,7 +1126,9 @@ function HeaderRow<TData>({
     isUtilityColumn(rightmostVisibleColumn)
   const layoutStyle = getTableLayoutStyle(table.getVisibleLeafColumns(), columnSizing,
     shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader)
-  const rightPinnedColumns = getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
+  const rightPinnedColumns = pinUtilityColumns
+    ? getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
+    : []
   const [activeResizeColumnId, setActiveResizeColumnId] = useState<string | null>(null)
   const headerCellRefs = useRef<Record<string, RefObject<Element | null>>>({})
   const headerCellRefCallbacks = useRef<Record<string, (node: HTMLDivElement | null) => void>>({})
@@ -1261,10 +1275,7 @@ function HeaderRow<TData>({
 
       const isDragCol = header.column.id === DRAG_COLUMN_ID
 
-      const compactCellClassName = cx(
-        'justify-center',
-        shouldRenderColumnVisibilityInCell ? 'px-6' : 'px-2'
-      )
+      const compactCellClassName = 'justify-center px-2'
       // The row owns the height; vertical padding can enlarge its grid track
       // and paint the hover background over the bottom border.
       const cellClassName = cx(
@@ -1409,7 +1420,10 @@ function HeaderRow<TData>({
             {headerCells}
             {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
               <div
-                className="sticky right-0 z-20 ml-auto flex h-full shrink-0 items-center justify-center bg-secondary"
+                className={cx(
+                  'ml-auto flex h-full shrink-0 items-center justify-center bg-secondary',
+                  pinUtilityColumns && 'sticky right-0 z-20'
+                )}
                 style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
                 <ColumnVisibilityDropdown table={table} labels={columnLabels} />
               </div>
@@ -1429,7 +1443,10 @@ function HeaderRow<TData>({
       {headerCells}
       {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
         <div
-          className="sticky right-0 z-20 ml-auto flex h-full shrink-0 items-center justify-center bg-secondary"
+          className={cx(
+            'ml-auto flex h-full shrink-0 items-center justify-center bg-secondary',
+            pinUtilityColumns && 'sticky right-0 z-20'
+          )}
           style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
           <ColumnVisibilityDropdown table={table} labels={columnLabels} />
         </div>

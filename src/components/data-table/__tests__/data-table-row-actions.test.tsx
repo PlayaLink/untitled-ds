@@ -82,7 +82,71 @@ function getButtonIconName(button: HTMLElement) {
 }
 
 describe('DataTable row actions', () => {
-  it('appends a managed row-action column and dispatches menu actions with row context', () => {
+  it('defaults to horizontal, unpinned actions and column controls', () => {
+    render(
+      <DataTable columns={columns} data={data} getRowId={row => row.id}
+        enableColumnVisibility
+        rowActions={{ ariaLabel: row => `Actions for ${row.original.name}`,
+          actions: () => [{ id: 'edit', label: 'Edit' }] }} />
+    )
+    const manager = screen.getByRole('button', { name: 'Manage columns' })
+    const action = screen.getByRole('button', { name: 'Actions for Alpha' })
+    for (const button of [manager, action]) {
+      expect(getButtonIconName(button)).toBe('ellipsis')
+    }
+    for (const cell of [manager.parentElement, action.parentElement?.parentElement]) {
+      expect(cell?.classList.contains('sticky')).toBe(false)
+      expect(cell?.style.right).toBe('')
+    }
+  })
+
+  it.each([
+    [false, false], [false, true], [true, false], [true, true],
+  ])('can unpin both controls (column reorder %s, row reorder %s)', (enableColumnReorder, enableRowReorder) => {
+    render(
+      <DataTable
+        columns={columns}
+        data={data}
+        getRowId={row => row.id}
+        enableColumnVisibility
+        enableColumnReorder={enableColumnReorder}
+        enableRowReorder={enableRowReorder}
+        pinUtilityColumns={false}
+        rowActions={row => (
+          <button type="button" aria-label={`Actions for ${row.original.name}`}>Actions</button>
+        )}
+      />
+    )
+    const manager = screen.getByRole('button', { name: 'Manage columns' })
+    const action = screen.getByRole('button', { name: 'Actions for Alpha' })
+    for (const cell of [manager.parentElement, action.parentElement?.parentElement]) {
+      expect(cell?.classList.contains('sticky')).toBe(false)
+      expect(cell?.style.right).toBe('')
+      expect(cell?.classList.contains('px-2')).toBe(true)
+    }
+    expect(manager.parentElement?.classList.contains('justify-center')).toBe(true)
+    expect(action.parentElement?.classList.contains('justify-center')).toBe(true)
+    fireEvent.click(manager)
+    expect(within(getVisibilityOptions()).getByRole('checkbox', { name: 'Status' })).toBeTruthy()
+  })
+
+  it.each([false, true])('can unpin a standalone column manager (column reorder %s)', enableColumnReorder => {
+    render(
+      <DataTable
+        columns={columns}
+        data={data}
+        getRowId={row => row.id}
+        enableColumnVisibility
+        enableColumnReorder={enableColumnReorder}
+        pinUtilityColumns={false}
+      />
+    )
+    const manager = screen.getByRole('button', { name: 'Manage columns' })
+    expect(manager.parentElement?.classList.contains('sticky')).toBe(false)
+    expect(manager.parentElement?.classList.contains('right-0')).toBe(false)
+  })
+
+  it('can explicitly pin managed actions and dispatches menu actions with row context', () => {
     const onEdit = vi.fn()
 
     render(
@@ -91,6 +155,7 @@ describe('DataTable row actions', () => {
         data={data}
         getRowId={(row) => row.id}
         enableColumnVisibility
+        pinUtilityColumns
         rowActions={{
           ariaLabel: (row) => `Actions for ${row.original.name}`,
           actions: (row) => [
@@ -108,12 +173,19 @@ describe('DataTable row actions', () => {
     const rowActionCell = rowActionButton.closest('[data-index="0"]')?.lastElementChild
 
     expect(getButtonIconName(rowActionButton)).toBe('ellipsis')
+    // Menu dismissal restores DOM focus even for pointer interactions. Style
+    // the ring using React Aria's modality state, not native :focus-visible.
+    expect(rowActionButton.classList.contains('focus-visible:outline-2')).toBe(false)
+    expect(rowActionButton.classList.contains('data-[focus-visible]:outline-2')).toBe(true)
+    expect(rowActionButton.classList.contains('aria-expanded:outline-2')).toBe(true)
     expect(rowActionCell?.className).toContain('sticky')
     expect(rowActionCell?.className).toContain('ml-auto')
     expect((rowActionCell as HTMLElement | undefined)?.style.right).toBe('0px')
 
     fireEvent.click(rowActionButton)
+    expect(rowActionButton.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Alpha' }))
+    expect(rowActionButton.getAttribute('aria-expanded')).toBe('false')
 
     expect(onEdit).toHaveBeenCalledTimes(1)
     expect(onEdit.mock.calls[0]?.[0].original).toEqual(data[0])

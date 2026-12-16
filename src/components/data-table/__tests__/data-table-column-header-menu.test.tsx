@@ -601,7 +601,7 @@ describe('DataTable column header menu', () => {
 
     expect(screen.queryByRole('button', { name: /column menu for actions/i })).toBeNull()
     expect(screen.getByRole('button', { name: /actions for alpha/i })).toBeTruthy()
-    expect(utilityHeaderCell?.getAttribute('class')).toContain('px-6')
+    expect(utilityHeaderCell?.getAttribute('class')).toContain('px-2')
 
     fireEvent.click(managerButton)
 
@@ -616,7 +616,10 @@ describe('DataTable column header menu', () => {
     const rowActionButton = screen.getByRole('button', { name: /actions for alpha/i })
     const rowActionCell = rowActionButton.parentElement?.parentElement
 
-    expect(utilityHeaderCell?.getAttribute('class')).toContain('px-6')
-    expect(rowActionCell?.getAttribute('class')).toContain('px-6')
+    expect(utilityHeaderCell?.getAttribute('class')).toContain('px-2')
+    expect(rowActionCell?.getAttribute('class')).toContain('px-2')
+    expect(utilityHeaderCell?.classList.contains('justify-center')).toBe(true)
+    expect(rowActionCell?.firstElementChild?.classList.contains('justify-center')).toBe(true)
+    expect(managerButton.classList.contains('shrink-0')).toBe(true)
   })
 })

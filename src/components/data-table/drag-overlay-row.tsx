@@ -3,6 +3,7 @@
 import { flexRender, type Row, type ColumnSizingState } from '@tanstack/react-table'
 import { cx } from '@/utils/cx'
 import { getColumnLayoutWidth, hasColumnLayoutWidth } from './column-sizing'
+import { isUtilityColumn } from './column-utils'
 
 interface DragOverlayRowProps<TData> {
   row: Row<TData>
@@ -20,13 +21,15 @@ export function DragOverlayRow<TData>({ row, columnSizing, rowHeight, layoutStyl
     >
       {row.getVisibleCells().map((cell) => {
         const hasExplicitWidth = hasColumnLayoutWidth(cell.column, columnSizing)
+        const isUtilityCol = isUtilityColumn(cell.column)
         const layoutWidth = getColumnLayoutWidth(cell.column, columnSizing)
 
         return (
           <div
             key={cell.id}
             className={cx(
-              'flex h-full min-w-0 items-center overflow-hidden px-6 py-4',
+              'flex h-full min-w-0 items-center overflow-hidden py-4',
+              isUtilityCol ? 'px-2' : 'px-6',
               hasExplicitWidth ? 'shrink-0' : 'flex-1'
             )}
             style={{
@@ -34,7 +37,7 @@ export function DragOverlayRow<TData>({ row, columnSizing, rowHeight, layoutStyl
               flexShrink: hasExplicitWidth ? 0 : undefined,
             }}
           >
-            <div className="w-full min-w-0">
+            <div className={cx('w-full min-w-0', isUtilityCol && 'flex items-center justify-center')}>
               {flexRender(cell.column.columnDef.cell, cell.getContext())}
             </div>
           </div>

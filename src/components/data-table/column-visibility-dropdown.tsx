@@ -46,7 +46,7 @@ import { isUtilityColumn, resolveColumnLabel } from './column-utils'
 
 export const styles = sortCx({
   trigger: {
-    base: 'flex size-8 cursor-pointer items-center justify-center rounded-md transition-colors outline-none',
+    base: 'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors outline-none',
     default: 'text-quaternary hover:bg-tertiary hover:text-tertiary',
   },
   popover: [

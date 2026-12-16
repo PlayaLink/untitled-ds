@@ -127,6 +127,11 @@ const meta: Meta<typeof DataTable> = {
       description: 'Enable the column visibility manager',
       table: { category: 'Behavior' },
     },
+    pinUtilityColumns: {
+      control: 'boolean',
+      description: 'Keep row actions and the column manager pinned to the right edge',
+      table: { category: 'Behavior' },
+    },
     enableRowReorder: {
       control: 'boolean',
       description: 'Enable drag-and-drop row reordering (disables virtualization)',
@@ -177,6 +182,7 @@ const meta: Meta<typeof DataTable> = {
     enableColumnResizing: true,
     enableColumnReorder: false,
     enableColumnVisibility: false,
+    pinUtilityColumns: false,
   },
 }
 
@@ -320,6 +326,28 @@ const columnVisibilityColumns = [
 export const Overview: Story = {
   render: () => (
     <div className="flex flex-col gap-12 px-4 pb-12 pt-8">
+      <div className="flex min-w-0 flex-col gap-4" style={{ maxWidth: 640 }}>
+        <div>
+          <h3 className="text-lg font-semibold text-primary">Horizontal Scroll Shadows</h3>
+          <p className="text-sm text-tertiary">
+            Scroll sideways to reveal more columns. A shadow marks each edge with hidden content.
+            The column manager and row actions scroll with the columns in this example.
+            Try both light and dark themes.
+          </p>
+        </div>
+        <DataTable
+          columns={overviewColumns.map(column => column.id === 'name'
+            ? { ...column, size: 280, meta: { ...column.meta, width: 280 } }
+            : column)}
+          data={sampleData}
+          getRowId={row => row.id}
+          enableColumnVisibility
+          pinUtilityColumns={false}
+          rowActions={overviewRowActions}
+          maxHeight={320}
+        />
+      </div>
+
       {/* Column Filtering */}
       <div className="flex flex-col gap-4">
         <div>

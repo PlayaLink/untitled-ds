@@ -119,11 +119,13 @@ function MeasuredHeader<T>({
         data-table-header-label={id}
         className="block whitespace-normal text-xs font-semibold text-tertiary"
       >
+        {/* Measure word width only. Inherited wrapping can otherwise make the
+            invisible label taller than the rows and extend the scroll range. */}
         <span
           ref={probe}
           aria-hidden="true"
           data-text={header}
-          className="invisible absolute left-0 top-0 w-min pointer-events-none before:content-[attr(data-text)]"
+          className="invisible absolute left-0 top-0 h-0 w-min overflow-hidden [overflow-wrap:normal] pointer-events-none before:content-[attr(data-text)]"
         />
         <span className="line-clamp-2">{header}</span>
       </span>

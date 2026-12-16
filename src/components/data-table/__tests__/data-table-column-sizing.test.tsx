@@ -184,6 +184,10 @@ describe('wrapping text headers', () => {
       render(<DataTable columns={[createColumn<Item>({ id: 'name', header: label, accessor: 'name', width: 300 })]}
         data={data} getRowId={row => row.id} />)
       const header = screen.getByRole('button', { name: label })
+      const probe = header.querySelector('[data-text]')!
+      for (const token of ['w-min', 'h-0', 'overflow-hidden', '[overflow-wrap:normal]']) {
+        expect(probe.classList.contains(token)).toBe(true)
+      }
       expect(header.querySelector('.line-clamp-2')?.textContent).toBe(label)
       expect(header.querySelector('[title]')?.getAttribute('title')).toBe(label)
       const handle = screen.getByRole('separator', { name: `Resize ${label} column` })

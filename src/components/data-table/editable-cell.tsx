@@ -74,8 +74,10 @@ export function EditableCell({
 
   if (!editing) {
     const text = options?.find((option) => option.id === value)?.label ?? (value || '—')
+    // The cell is the positioning ancestor for the native select or the
+    // button's hit area. Standalone editors stay relative to their own label.
     const classes =
-      'group/cell relative inline-flex h-8 max-w-full items-center gap-2 rounded-md px-2 align-middle text-sm font-medium text-secondary hover:bg-secondary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-border-brand focus-visible:ring-2 focus-visible:ring-border-brand'
+      'group/cell relative [.ds-body-cell_&]:static inline-flex h-8 max-w-full items-center gap-2 rounded-md px-2 align-middle text-sm font-medium text-secondary hover:bg-secondary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-border-brand focus-visible:ring-2 focus-visible:ring-border-brand'
     const content = (
       <>
         <span className="truncate">{displayValue ?? text}</span>
@@ -88,7 +90,7 @@ export function EditableCell({
           <Icon
             name="edit"
             size="sm"
-            className="shrink-0 text-tertiary opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 [@media(hover:none)]:opacity-100"
+            className="shrink-0 text-tertiary opacity-0 transition-opacity group-hover/cell:opacity-100 [.ds-body-cell:hover_&]:opacity-100 group-focus-within/cell:opacity-100 [@media(hover:none)]:opacity-100"
           />
         )}
       </>
@@ -98,7 +100,7 @@ export function EditableCell({
       // even inside a scrolling or clipped table.
       return (
         <>
-          <span className={cx(classes, disabled && 'opacity-50')}>
+          <span data-cell-editor="" className={cx(classes, disabled && 'opacity-50')}>
             {content}
             <select
               aria-label={`Edit ${label}`}
@@ -138,10 +140,14 @@ export function EditableCell({
     return (
       <button
         ref={trigger}
+        data-cell-editor=""
         type="button"
         disabled={disabled}
         aria-label={`Edit ${label}: ${text}`}
-        className={cx(classes, 'enabled:cursor-pointer focus-visible:outline-none disabled:opacity-50')}
+        className={cx(classes,
+          'enabled:cursor-pointer focus-visible:outline-none disabled:opacity-50',
+          '[.ds-body-cell_&]:enabled:after:absolute [.ds-body-cell_&]:enabled:after:inset-0'
+        )}
         onClick={(event) => {
           event.stopPropagation()
           setDraft(value)

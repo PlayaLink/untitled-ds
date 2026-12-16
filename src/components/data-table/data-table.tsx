@@ -252,6 +252,9 @@ export type DataTableProps<TData> = DataTableBaseProps<TData> & (
 )
 
 const ROW_ACTIONS_COLUMN_ID = 'rowActions'
+// Bound the edit target to one cell and keep linked values above it.
+const bodyCell = 'ds-body-cell relative isolate flex h-full min-w-0 items-center overflow-hidden [&:has([data-cell-editor])_a]:relative [&:has([data-cell-editor])_a]:z-10'
+
 const DEFAULT_ROW_ACTIONS_WIDTH = 64
 
 function isRowActionSeparator<TData>(
@@ -861,7 +864,7 @@ export function DataTable<TData>({
         role={rowExpansion ? 'cell' : undefined}
         key={cell.id}
         className={cx(
-          'flex h-full min-w-0 items-center overflow-hidden py-4',
+          bodyCell, 'py-4',
           isUtilityCol ? 'px-2' : 'px-6',
           hasExplicitWidth ? 'shrink-0' : 'flex-1',
           isRightPinned && 'sticky z-10',
@@ -988,7 +991,7 @@ export function DataTable<TData>({
                         <div
                           key={cell.id}
                           className={cx(
-                            'flex h-full min-w-0 items-center overflow-hidden',
+                            bodyCell,
                             isDragCol ? 'justify-center px-2' : isUtilityCol ? 'px-2 py-4' : 'px-6 py-4',
                             hasExplicitWidth ? 'shrink-0' : 'flex-1',
                             isRightPinned && 'sticky z-10',

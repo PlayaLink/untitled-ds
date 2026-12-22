@@ -612,7 +612,8 @@ export const UnifiedHeaderMenu: StoryObj<typeof DataTable<HeaderMenuProduct>> = 
           <h3 className="text-lg font-semibold text-primary">Unified Header Menu</h3>
           <p className="text-sm text-tertiary">
             Open each chevron to evaluate sortable-only, filterable, active-filter, hideable, and
-            locked-column behavior through one header control.
+            locked-column behavior through one header control. Select Pending with Electronics
+            applied, then clear Status from the same header to bring the rows back.
           </p>
         </div>
         <div className="rounded-lg bg-secondary p-3 font-mono text-xs">
@@ -622,6 +623,8 @@ export const UnifiedHeaderMenu: StoryObj<typeof DataTable<HeaderMenuProduct>> = 
         <DataTable
           columns={headerMenuColumns}
           data={headerMenuData}
+          emptyStatePlacement="body"
+          emptyState={<p className="py-10 text-center text-tertiary">No products match these filters.</p>}
           getRowId={(row) => row.id}
           enableColumnVisibility
           columnFilters={columnFilters}

@@ -147,6 +147,8 @@ interface DataTableBaseProps<TData> {
   isLoading?: boolean
   columnLabels?: DataTableColumnLabels
   emptyState?: ReactNode
+  /** 'body' keeps column headers and menus mounted when a query has no matching rows. */
+  emptyStatePlacement?: 'replace' | 'body'
   onRowSelectionChange?: (rows: TData[]) => void
   rowHeight?: number
   maxHeight?: number | string
@@ -484,6 +486,7 @@ export function DataTable<TData>({
   isLoading = false,
   columnLabels,
   emptyState,
+  emptyStatePlacement = 'replace',
   onRowSelectionChange,
   rowHeight = 72,
   maxHeight = 600,
@@ -792,7 +795,9 @@ export function DataTable<TData>({
 
   const { rows } = table.getRowModel()
   const selectedRows = table.getSelectedRowModel().rows
-  const selectedCount = selectedRows.length
+  // The row model also covers client-side filters that exclude every supplied row.
+  const emptyBody = emptyStatePlacement === 'body' && rows.length === 0
+  const selectedCount = emptyBody ? 0 : selectedRows.length
   const rightPinnedColumns = pinUtilityColumns
     ? getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
     : []
@@ -812,7 +817,7 @@ export function DataTable<TData>({
 
   // Initial loading state. During refreshes, keep the current table mounted so
   // open column menus and selection controls are not reset by a transient fetch.
-  if (isLoading && data.length === 0) {
+  if (!emptyBody && isLoading && data.length === 0) {
     return (
       <div
         className="flex flex-col overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs"
@@ -828,7 +833,7 @@ export function DataTable<TData>({
   }
 
   // Empty state
-  if (data.length === 0 && emptyState) {
+  if (!emptyBody && data.length === 0 && emptyState) {
     return (
       <div
         className="w-full overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs"
@@ -907,7 +912,7 @@ export function DataTable<TData>({
       aria-busy={isLoading || undefined}
       data-loading={isLoading ? 'true' : undefined}
       data-untitled-ds='DataTable'>
-      {isLoading && (
+      {isLoading && !emptyBody && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-3 top-3 z-20 flex size-8 items-center justify-center rounded-full bg-primary/90 shadow-sm ring-1 ring-border-secondary">
@@ -950,8 +955,21 @@ export function DataTable<TData>({
           />
         </div>
 
-        {/* Table body — row reorder path: no virtualizer, full row set, DnD context */}
-        {enableRowReorder ? (
+        {/* Anchor the message to the visible viewport even when the last column is in view. */}
+        {emptyBody ? (
+          <div className="sticky left-0 w-full" role={rowExpansion ? 'row' : undefined}>
+            <div role={rowExpansion ? 'cell' : undefined}
+              aria-colspan={rowExpansion ? table.getVisibleLeafColumns().length : undefined}>
+              {isLoading ? (
+                <div className="flex justify-center py-10">
+                  <Icon name="loader" size="2xl" className="animate-spin text-quaternary" />
+                </div>
+              ) : (
+                <div role="status">{emptyState}</div>
+              )}
+            </div>
+          </div>
+        ) : enableRowReorder ? (
           <DndContext
             sensors={rowSensors}
             collisionDetection={closestCenter}

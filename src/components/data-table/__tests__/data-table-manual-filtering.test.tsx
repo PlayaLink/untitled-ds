@@ -78,6 +78,68 @@ describe('DataTable manualFiltering', () => {
     warnSpy.mockRestore()
   })
 
+  it('keeps the same header through a pending request and a zero-result response', () => {
+    const props = {
+      columns, manualFiltering: true, emptyState: 'No matches',
+      emptyStatePlacement: 'body' as const,
+      columnFilters: [{ id: 'status', value: 'inactive' }],
+      onColumnFiltersChange: vi.fn(),
+    }
+    const { rerender } = render(<DataTable {...props} data={data} />)
+    const menu = () => screen.getByRole('button', { name: /column menu for status, 1 filter active/i })
+    const header = menu()
+    rerender(<DataTable {...props} data={[]} isLoading />)
+    expect(screen.queryByText('No matches')).toBeNull()
+    expect(menu()).toBe(header)
+    rerender(<DataTable {...props} data={[]} />)
+    expect(screen.getByRole('status').textContent).toBe('No matches')
+    expect(menu()).toBe(header)
+    fireEvent.click(header)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(props.onColumnFiltersChange).toHaveBeenCalled()
+  })
+
+  it('uses filtered rows, not just the supplied array, for a body empty state', () => {
+    render(<DataTable columns={columns} data={[data[0]]}
+      emptyStatePlacement="body" emptyState="No matches" />)
+    const menu = () => screen.getByRole('button', { name: /column menu for status/i })
+    fireEvent.click(menu())
+    fireEvent.click(screen.getByRole('button', { name: 'Inactive' }))
+    expect(screen.getByText('No matches')).toBeTruthy()
+    expect(screen.queryByText('Alpha')).toBeNull()
+    fireEvent.click(menu())
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.getByText('Alpha')).toBeTruthy()
+    expect(screen.queryByText('No matches')).toBeNull()
+  })
+
+  it('still replaces the entire table by default', () => {
+    render(<DataTable columns={columns} data={[]} emptyState="First use" />)
+    expect(screen.getByText('First use')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /column menu for status/i })).toBeNull()
+  })
+
+  it('uses the provided filter labels when recovering through a column menu', () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={[]}
+        emptyStatePlacement="body"
+        emptyState="Sin resultados"
+        columnFilters={[{ id: 'status', value: 'inactive' }]}
+        columnLabels={{
+          columnMenu: label => `Menú de ${label}`,
+          activeFilters: count => `${count} filtro activo`,
+          filter: 'Filtros',
+          clearFilter: 'Limpiar',
+        }}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Menú de Status, 1 filtro activo' }))
+    expect(screen.getByText('Filtros')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Limpiar' })).toBeTruthy()
+  })
+
   it('renders all data rows unchanged when manualFiltering is true, even with an active filter value', () => {
     // Active filter on "status = inactive" would normally hide 2 of 3 rows client-side.
     // Manual mode must skip the in-memory pass and render whatever `data` contains.

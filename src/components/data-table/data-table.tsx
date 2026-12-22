@@ -147,8 +147,15 @@ interface DataTableBaseProps<TData> {
   isLoading?: boolean
   columnLabels?: DataTableColumnLabels
   emptyState?: ReactNode
-  /** 'body' keeps column headers and menus mounted when a query has no matching rows. */
+  /**
+   * 'body' keeps headers mounted for zero matches. Index-based selection is cleared
+   * when the body empties. For changing datasets, provide stable getRowId values
+   * and change selectionKey when the selection scope changes. The caller owns
+   * any external selection and must reconcile it before enabling bulk actions.
+   */
   emptyStatePlacement?: 'replace' | 'body'
+  /** Localized live status when loading an empty table in body mode. */
+  loadingLabel?: string
   onRowSelectionChange?: (rows: TData[]) => void
   rowHeight?: number
   maxHeight?: number | string
@@ -487,6 +494,7 @@ export function DataTable<TData>({
   columnLabels,
   emptyState,
   emptyStatePlacement = 'replace',
+  loadingLabel = 'Loading',
   onRowSelectionChange,
   rowHeight = 72,
   maxHeight = 600,
@@ -797,6 +805,13 @@ export function DataTable<TData>({
   const selectedRows = table.getSelectedRowModel().rows
   // The row model also covers client-side filters that exclude every supplied row.
   const emptyBody = emptyStatePlacement === 'body' && rows.length === 0
+  // An index from the previous result must never select its replacement.
+  // Stable IDs can safely return after filtering; selectionKey still resets them.
+  const clearIndexSelection = emptyBody && !getRowId && Object.keys(rowSelection).length > 0
+  useEffect(() => {
+    if (clearIndexSelection) setRowSelection({})
+  }, [clearIndexSelection])
+
   const selectedCount = emptyBody ? 0 : selectedRows.length
   const rightPinnedColumns = pinUtilityColumns
     ? getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
@@ -909,7 +924,7 @@ export function DataTable<TData>({
         height: useFlexLayout ? maxHeight : undefined,
       }}
       role={rowExpansion ? 'table' : undefined}
-      aria-busy={isLoading || undefined}
+      aria-busy={(isLoading && !emptyBody) || undefined}
       data-loading={isLoading ? 'true' : undefined}
       data-untitled-ds='DataTable'>
       {isLoading && !emptyBody && (
@@ -960,13 +975,15 @@ export function DataTable<TData>({
           <div className="sticky left-0 w-full" role={rowExpansion ? 'row' : undefined}>
             <div role={rowExpansion ? 'cell' : undefined}
               aria-colspan={rowExpansion ? table.getVisibleLeafColumns().length : undefined}>
-              {isLoading ? (
-                <div className="flex justify-center py-10">
-                  <Icon name="loader" size="2xl" className="animate-spin text-quaternary" />
-                </div>
-              ) : (
-                <div role="status">{emptyState}</div>
-              )}
+              {/* Keep the live region outside any aria-busy subtree while loading. */}
+              <div role="status" aria-label={isLoading ? loadingLabel : undefined}>
+                {isLoading ? (
+                  <div className="flex justify-center py-10">
+                    <span className="sr-only">{loadingLabel}</span>
+                    <Icon name="loader" size="2xl" className="animate-spin text-quaternary" />
+                  </div>
+                ) : emptyState}
+              </div>
             </div>
           </div>
         ) : enableRowReorder ? (

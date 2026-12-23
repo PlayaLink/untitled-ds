@@ -41,7 +41,7 @@ jobs:
       - name: Run unit tests
         if: matrix.target == 'tests'
         run: npm test -- --maxWorkers=1
-      - name: Build library and inspect packed exports (not a consumer install)
+      - name: Build, inspect and install the package for native consumer checks
         if: matrix.target == 'library'
         run: |
           umask 022
@@ -59,7 +59,7 @@ jobs:
           if digest != report["integrity"]:
               sys.exit("Local package integrity mismatch")
           print(digest)
-          root = {"types": "./dist/index.d.ts", "import": "./dist/index.es.js", "require": "./dist/index.cjs.js"}
+          root = {"types": "./dist/index.d.ts", "import": "./dist/index.es.js", "require": "./dist/index.cjs"}
           exports = {".": root, "./tailwind.config": "./tailwind.config.cjs"}
           files = {"package.json", "tailwind.config.cjs", "src/styles/tailwind-tokens.cjs"}
           files.update(path[2:] for path in root.values())
@@ -90,10 +90,30 @@ jobs:
                       sys.exit("Package identity differs from committed inputs")
               if pkg["exports"] != exports or list(pkg["exports"]["."]) != list(root):
                   sys.exit("Unexpected exports")
+              if (pkg["main"], pkg["module"], pkg["types"]) != (root["require"], root["import"], root["types"]):
+                  sys.exit("Entry points differ from exports")
               declarations = tar.extractfile("package/dist/index.d.ts").read()
               if not all(key in declarations for key in (b"emptyStatePlacement", b"loadingLabel")):
                   sys.exit("Missing table declarations")
+
+          # Reuse the locked dependency graph, but install the tarball in a separate consumer.
+          consumer = lock["packages"][""]
+          consumer["name"] = lock["name"] = "packed-consumer"
+          spec = "file:" + archive.name
+          consumer["dependencies"][pkg["name"]] = spec
+          lock["packages"]["node_modules/" + pkg["name"]] = {
+              **{key: pkg[key] for key in ("version", "dependencies", "peerDependencies", "peerDependenciesMeta", "engines")},
+              "resolved": spec, "integrity": digest,
+          }
+          (out / "package.json").write_text(json.dumps(consumer))
+          (out / "package-lock.json").write_text(json.dumps(lock))
           PY
+          cp scripts/packed-consumer.{cjs,mjs} "$out/"
+          cd "$out"
+          npm ci --offline --ignore-scripts --no-audit --no-fund
+          node packed-consumer.mjs > esm.keys
+          node packed-consumer.cjs > cjs.keys
+          diff -u esm.keys cjs.keys
       - name: Build static Storybook
         if: matrix.target == 'storybook'
         run: |

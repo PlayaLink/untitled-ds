@@ -63,7 +63,7 @@ export default defineConfig({
       entry: resolve(__dirname, 'src/index.ts'),
       name: 'UntitledDesignSystem',
       formats: ['es', 'cjs'],
-      fileName: (format) => `index.${format}.js`,
+      fileName: (format) => (format === 'cjs' ? 'index.cjs' : 'index.es.js'),
     },
     rollupOptions: {
       external: [

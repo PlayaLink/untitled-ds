@@ -1,0 +1,128 @@
+name: PR package compatibility
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        target: [tests, library, storybook]
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          architecture: x64
+      - name: Record and check runtime
+        run: |
+          uname -sm
+          node --version
+          npm --version
+          node -e 'const [major, minor] = process.versions.node.split(".").map(Number);
+            if (process.platform !== "linux" || process.arch !== "x64" || major !== 20 || minor < 19) process.exit(1)'
+      - name: Install locked dependencies
+        run: |
+          umask 022
+          npm ci --no-audit --no-fund
+          git diff --quiet "$GITHUB_SHA" -- package.json package-lock.json
+      - name: Run unit tests
+        if: matrix.target == 'tests'
+        run: npm test -- --maxWorkers=1
+      - name: Build, inspect and install the package for native consumer checks
+        if: matrix.target == 'library'
+        run: |
+          umask 022
+          npm run build:lib
+          out=$(mktemp -d "$RUNNER_TEMP/pack.XXXXXX")
+          npm pack --ignore-scripts --json --pack-destination "$out" > "$out/report.json"
+          python3 - "$out" <<'PY'
+          import base64, hashlib, json, os, subprocess, sys, tarfile
+          from pathlib import Path
+
+          out = Path(sys.argv[1])
+          archive, = out.glob("*.tgz")
+          report, = json.loads((out / "report.json").read_text())
+          digest = "sha512-" + base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+          if digest != report["integrity"]:
+              sys.exit("Local package integrity mismatch")
+          print(digest)
+          root = {"types": "./dist/index.d.ts", "import": "./dist/index.es.js", "require": "./dist/index.cjs"}
+          exports = {".": root, "./tailwind.config": "./tailwind.config.cjs"}
+          files = {"package.json", "tailwind.config.cjs", "src/styles/tailwind-tokens.cjs"}
+          files.update(path[2:] for path in root.values())
+          for style in ("tokens", "globals", "fontawesome"):
+              path = f"./dist/styles/{style}.css"
+              exports[f"./styles/{style}"] = exports[path] = {"style": path, "default": path}
+              files.add(path[2:])
+          with tarfile.open(archive, "r:gz") as tar:
+              members = tar.getmembers()
+              if sorted(m.name for m in members) != sorted("package/" + name for name in files):
+                  sys.exit("Unexpected package file list")
+              for m in members:
+                  print(m.name, oct(m.mode), m.size)
+                  if not m.isfile() or m.mode != 0o644 or not m.size:
+                      sys.exit("Expected nonempty regular 0644 files")
+              pkg = json.load(tar.extractfile("package/package.json"))
+              def committed(path):
+                  spec = os.environ["GITHUB_SHA"] + ":" + path
+                  return json.loads(subprocess.check_output(["git", "show", spec]))
+
+              manifest = committed("package.json")
+              lock = committed("package-lock.json")
+              identity = (pkg["name"], pkg["version"])
+              if pkg["name"] != "@playalink/untitled-ds":
+                  sys.exit("Unexpected package name")
+              for source in (manifest, lock, lock["packages"][""]):
+                  if identity != (source["name"], source["version"]):
+                      sys.exit("Package identity differs from committed inputs")
+              if pkg["exports"] != exports or list(pkg["exports"]["."]) != list(root):
+                  sys.exit("Unexpected exports")
+              if (pkg["main"], pkg["module"], pkg["types"]) != (root["require"], root["import"], root["types"]):
+                  sys.exit("Entry points differ from exports")
+              declarations = tar.extractfile("package/dist/index.d.ts").read()
+              if not all(key in declarations for key in (b"emptyStatePlacement", b"loadingLabel")):
+                  sys.exit("Missing table declarations")
+
+          # Reuse the locked dependency graph, but install the tarball in a separate consumer.
+          consumer = lock["packages"][""]
+          consumer["name"] = lock["name"] = "packed-consumer"
+          spec = "file:" + archive.name
+          consumer["dependencies"][pkg["name"]] = spec
+          lock["packages"]["node_modules/" + pkg["name"]] = {
+              **{key: pkg[key] for key in ("version", "dependencies", "peerDependencies", "peerDependenciesMeta", "engines")},
+              "resolved": spec, "integrity": digest,
+          }
+          (out / "package.json").write_text(json.dumps(consumer))
+          (out / "package-lock.json").write_text(json.dumps(lock))
+          PY
+          cp scripts/packed-consumer.{cjs,mjs} "$out/"
+          cd "$out"
+          npm ci --offline --ignore-scripts --no-audit --no-fund
+          node packed-consumer.mjs > esm.keys
+          node packed-consumer.cjs > cjs.keys
+          diff -u esm.keys cjs.keys
+      - name: Build static Storybook
+        if: matrix.target == 'storybook'
+        run: |
+          umask 022
+          npm run build
+          test -s storybook-static/index.html
+          test -s storybook-static/iframe.html
+      - name: Check final manifest and lock against the PR checkout
+        if: always()
+        run: |
+          git diff --exit-code --stat "$GITHUB_SHA" -- package.json package-lock.json
+          git diff --cached --exit-code --stat "$GITHUB_SHA" -- package.json package-lock.json

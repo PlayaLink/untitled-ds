@@ -107,7 +107,7 @@ describe('DataTable column sizing', () => {
     expect(getBodyCell('Alpha').style.flexShrink).toBe('0')
   })
 
-  it('treats live resized widths as authoritative for auto-width columns', () => {
+  it('clamps undersized saved widths to the same minimum in the header and body', () => {
     render(
       <DataTable
         columns={columns}
@@ -117,8 +117,8 @@ describe('DataTable column sizing', () => {
       />
     )
 
-    expect(getHeaderCell('Name').style.width).toBe('96px')
-    expect(getBodyCell('Alpha').style.width).toBe('96px')
+    expect(getHeaderCell('Name').style.width).toBe(`${columns[1].minSize}px`)
+    expect(getBodyCell('Alpha').style.width).toBe(`${columns[1].minSize}px`)
   })
 
   it('starts resize drags from the rendered width of auto-width columns', () => {
@@ -161,8 +161,43 @@ describe('shared column tracks', () => {
     const row = container.querySelector(enableRowReorder ? '[data-untitled-ds="SortableTableRow"]' : '[data-index="0"]') as HTMLElement
     expect(header.style.display).toBe('grid')
     expect(header.style.gridTemplateColumns).toBe(row.style.gridTemplateColumns)
-    expect(header.style.gridTemplateColumns).toContain('minmax(48px, 1fr)')
+    expect(header.style.gridTemplateColumns).toContain(`minmax(${columns[1].minSize}px, 1fr)`)
     expect(header.style.gridTemplateColumns).toMatch(/56px$/)
     expect(header.style.minWidth).toBe(row.style.minWidth)
+  })
+})
+
+describe('wrapping text headers', () => {
+  it('uses the longest word, not the whole phrase, for the initial sizing estimate', () => {
+    const make = (header: string) => createColumn<Item>({ id: 'name', header, accessor: 'name' })
+    expect(make('Last recorded shipment date').minSize).toBe(make('shipment').minSize)
+    expect(make('Last recorded shipment date').minSize).toBeGreaterThan(make('Last').minSize!)
+  })
+
+  it('limits labels to two lines without shortening their accessible names and measures the resize floor', () => {
+    const label = 'Last recorded shipment date'
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.dataset.text === label ? 76 : this.hasAttribute('data-table-header-label') ? 300 : 0
+      return new DOMRect(0, 0, width, 16)
+    })
+    try {
+      render(<DataTable columns={[createColumn<Item>({ id: 'name', header: label, accessor: 'name', width: 300 })]}
+        data={data} getRowId={row => row.id} />)
+      const header = screen.getByRole('button', { name: label })
+      const probe = header.querySelector('[data-text]')!
+      for (const token of ['w-min', 'h-0', 'overflow-hidden', '[overflow-wrap:normal]']) {
+        expect(probe.classList.contains(token)).toBe(true)
+      }
+      expect(header.querySelector('.line-clamp-2')?.textContent).toBe(label)
+      expect(header.querySelector('[title]')?.getAttribute('title')).toBe(label)
+      const handle = screen.getByRole('separator', { name: `Resize ${label} column` })
+      fireEvent.keyDown(handle, { key: 'Home' })
+      expect(handle.getAttribute('aria-valuemin')).toBe('78')
+      expect(getBodyCell('Alpha').style.width).toBe('78px')
+      fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+      expect(getBodyCell('Alpha').style.width).toBe('78px')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

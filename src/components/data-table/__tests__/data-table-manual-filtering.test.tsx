@@ -28,7 +28,7 @@ vi.mock('@tanstack/react-virtual', async (importOriginal) => {
 // eslint-disable-next-line import/first
 import { DataTable } from '../data-table'
 // eslint-disable-next-line import/first
-import { createColumn } from '../column-helpers'
+import { createColumn, createSelectColumn } from '../column-helpers'
 
 interface Item { id: string; name: string; status: 'active' | 'inactive' }
 
@@ -76,6 +76,119 @@ describe('DataTable manualFiltering', () => {
 
   afterEach(() => {
     warnSpy.mockRestore()
+  })
+
+  it('keeps the same header through a pending request and a zero-result response', () => {
+    const props = {
+      columns, manualFiltering: true, emptyState: 'No matches',
+      emptyStatePlacement: 'body' as const,
+      columnFilters: [{ id: 'status', value: 'inactive' }],
+      onColumnFiltersChange: vi.fn(),
+    }
+    const { rerender } = render(<DataTable {...props} data={data} />)
+    const menu = () => screen.getByRole('button', { name: /column menu for status, 1 filter active/i })
+    const header = menu()
+    rerender(<DataTable {...props} data={[]} isLoading />)
+    expect(screen.queryByText('No matches')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy()
+    expect(menu()).toBe(header)
+    rerender(<DataTable {...props} data={[]} />)
+    expect(screen.getByRole('status').textContent).toBe('No matches')
+    expect(menu()).toBe(header)
+    fireEvent.click(header)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(props.onColumnFiltersChange).toHaveBeenCalled()
+  })
+
+  it('announces pending results in the caller language without announcing a miss', () => {
+    const props = { columns, data: [], emptyState: 'Sin resultados',
+      emptyStatePlacement: 'body' as const, loadingLabel: 'Cargando resultados' }
+    const { rerender } = render(<DataTable {...props} isLoading />)
+    const status = screen.getByRole('status', { name: 'Cargando resultados' })
+    expect(status.textContent).toBe('Cargando resultados')
+    expect(status.closest('[aria-busy="true"]')).toBeNull()
+    expect(screen.queryByText('Sin resultados')).toBeNull()
+    rerender(<DataTable {...props} />)
+    expect(screen.getByRole('status').textContent).toBe('Sin resultados')
+    expect(screen.queryByText('Cargando resultados')).toBeNull()
+  })
+
+  it('does not transfer an index selection to the next manual result at the same position', () => {
+    const onRowSelectionChange = vi.fn()
+    const selectionActions = vi.fn(() => [])
+    const props = {
+      columns: [createSelectColumn<Item>(), ...columns], manualFiltering: true,
+      onColumnFiltersChange: vi.fn(), onRowSelectionChange, selectionActions,
+      emptyStatePlacement: 'body' as const, emptyState: 'No matches',
+    }
+    const { rerender } = render(<DataTable {...props} data={[data[0]]} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select row' }))
+    expect(onRowSelectionChange).toHaveBeenLastCalledWith([data[0]])
+    selectionActions.mockClear()
+    rerender(<DataTable {...props} data={[]} isLoading />)
+    rerender(<DataTable {...props} data={[]} />)
+    expect(onRowSelectionChange).toHaveBeenLastCalledWith([])
+    rerender(<DataTable {...props} data={[data[1]]} />)
+    expect(screen.getByRole('checkbox', { name: 'Select row', checked: false })).toBeTruthy()
+    expect(selectionActions).not.toHaveBeenCalled()
+  })
+
+  it('retains stable selection only for the same ID and honors caller resets', () => {
+    const props = {
+      columns: [createSelectColumn<Item>(), ...columns], getRowId: (row: Item) => row.id,
+      emptyStatePlacement: 'body' as const, emptyState: 'No matches',
+    }
+    const { rerender } = render(<DataTable {...props} data={[data[0]]} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select row' }))
+    rerender(<DataTable {...props} data={[]} />)
+    rerender(<DataTable {...props} data={[data[1]]} />)
+    expect(screen.getByRole('checkbox', { name: 'Select row', checked: false })).toBeTruthy()
+    rerender(<DataTable {...props} data={[data[0]]} />)
+    expect(screen.getByRole('checkbox', { name: 'Select row', checked: true })).toBeTruthy()
+    rerender(<DataTable {...props} data={[]} selectionKey="another-scope" />)
+    rerender(<DataTable {...props} data={[data[0]]} selectionKey="another-scope" />)
+    expect(screen.getByRole('checkbox', { name: 'Select row', checked: false })).toBeTruthy()
+  })
+
+  it('uses filtered rows, not just the supplied array, for a body empty state', () => {
+    render(<DataTable columns={columns} data={[data[0]]}
+      emptyStatePlacement="body" emptyState="No matches" />)
+    const menu = () => screen.getByRole('button', { name: /column menu for status/i })
+    fireEvent.click(menu())
+    fireEvent.click(screen.getByRole('button', { name: 'Inactive' }))
+    expect(screen.getByText('No matches')).toBeTruthy()
+    expect(screen.queryByText('Alpha')).toBeNull()
+    fireEvent.click(menu())
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.getByText('Alpha')).toBeTruthy()
+    expect(screen.queryByText('No matches')).toBeNull()
+  })
+
+  it('still replaces the entire table by default', () => {
+    render(<DataTable columns={columns} data={[]} emptyState="First use" />)
+    expect(screen.getByText('First use')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /column menu for status/i })).toBeNull()
+  })
+
+  it('uses the provided filter labels when recovering through a column menu', () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={[]}
+        emptyStatePlacement="body"
+        emptyState="Sin resultados"
+        columnFilters={[{ id: 'status', value: 'inactive' }]}
+        columnLabels={{
+          columnMenu: label => `Menú de ${label}`,
+          activeFilters: count => `${count} filtro activo`,
+          filter: 'Filtros',
+          clearFilter: 'Limpiar',
+        }}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Menú de Status, 1 filtro activo' }))
+    expect(screen.getByText('Filtros')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Limpiar' })).toBeTruthy()
   })
 
   it('renders all data rows unchanged when manualFiltering is true, even with an active filter value', () => {

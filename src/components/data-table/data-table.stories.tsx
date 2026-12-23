@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import type { ColumnFiltersState, ColumnOrderState, SortingState, VisibilityState } from '@tanstack/react-table'
 import { DataTable, type DataTableProps } from './data-table'
 import { createColumn, createSelectColumn } from './column-helpers'
+import { EditableCell } from './editable-cell'
 import { Button } from '../button'
 import { createIcon } from '../icon'
 
@@ -129,7 +130,7 @@ const meta: Meta<typeof DataTable> = {
     },
     pinUtilityColumns: {
       control: 'boolean',
-      description: 'Keep row actions and the column manager pinned to the right edge',
+      description: 'Pin row actions to the right edge. The column manager is always pinned.',
       table: { category: 'Behavior' },
     },
     enableRowReorder: {
@@ -323,15 +324,68 @@ const columnVisibilityColumns = [
 // OVERVIEW
 // =============================================================================
 
+function InlineEditingExample() {
+  const [rows, setRows] = useState([
+    { sku: '9010050028', quantity: 5, color: 'Oak', description: 'Dining table base' },
+    { sku: '8110309640', quantity: 12, color: 'Walnut', description: 'Dining chair' },
+  ])
+  type Item = (typeof rows)[number]
+  return (
+    <div className="flex flex-col gap-4" style={{ maxWidth: 720 }}>
+      <div>
+        <h3 className="text-lg font-semibold text-primary">Inline editing</h3>
+        <p className="text-sm text-tertiary">
+          Select a total or description to edit it, or choose a color. Press Enter or click away to save, or Escape to cancel.
+        </p>
+      </div>
+      <DataTable
+        data={rows}
+        getRowId={row => row.sku}
+        columns={[
+          createColumn<Item>({ id: 'sku', header: 'SKU', accessor: 'sku', isPrimary: true, width: 160 }),
+          createColumn<Item>({
+            id: 'quantity', header: 'Total expected', width: 180, sortValue: 'quantity',
+            accessor: row => (
+              <EditableCell
+                label={`total expected for ${row.sku}`}
+                value={String(row.quantity)}
+                inputMode="numeric"
+                validate={value => /^\d+$/.test(value) && Number(value) > 0 && Number.isSafeInteger(Number(value))
+                  ? undefined : 'Enter a positive whole number.'}
+                onSave={async value => {
+                  await new Promise(resolve => setTimeout(resolve, 500))
+                  setRows(items => items.map(item => item.sku === row.sku ? { ...item, quantity: Number(value) } : item))
+                }}
+              />
+            ),
+          }),
+          ...(['description', 'color'] as const).map(key => createColumn<Item>({
+            id: key, header: key === 'color' ? 'Color' : 'Description', sortValue: key,
+            accessor: row => (
+              <EditableCell
+                label={`${key} for ${row.sku}`}
+                value={row[key]}
+                options={key === 'color' ? ['Oak', 'Walnut', 'Black'].map(id => ({ id, label: id })) : undefined}
+                onSave={value => setRows(items => items.map(item => item.sku === row.sku ? { ...item, [key]: value } : item))}
+              />
+            ),
+          })),
+        ]}
+      />
+    </div>
+  )
+}
+
 export const Overview: Story = {
   render: () => (
     <div className="flex flex-col gap-12 px-4 pb-12 pt-8">
+      <InlineEditingExample />
       <div className="flex min-w-0 flex-col gap-4" style={{ maxWidth: 640 }}>
         <div>
           <h3 className="text-lg font-semibold text-primary">Horizontal Scroll Shadows</h3>
           <p className="text-sm text-tertiary">
             Scroll sideways to reveal more columns. A shadow marks each edge with hidden content.
-            The column manager and row actions scroll with the columns in this example.
+            The column manager stays on the right while row actions scroll with the columns.
             Try both light and dark themes.
           </p>
         </div>
@@ -558,7 +612,8 @@ export const UnifiedHeaderMenu: StoryObj<typeof DataTable<HeaderMenuProduct>> = 
           <h3 className="text-lg font-semibold text-primary">Unified Header Menu</h3>
           <p className="text-sm text-tertiary">
             Open each chevron to evaluate sortable-only, filterable, active-filter, hideable, and
-            locked-column behavior through one header control.
+            locked-column behavior through one header control. Select Pending with Electronics
+            applied, then clear Status from the same header to bring the rows back.
           </p>
         </div>
         <div className="rounded-lg bg-secondary p-3 font-mono text-xs">
@@ -568,6 +623,8 @@ export const UnifiedHeaderMenu: StoryObj<typeof DataTable<HeaderMenuProduct>> = 
         <DataTable
           columns={headerMenuColumns}
           data={headerMenuData}
+          emptyStatePlacement="body"
+          emptyState={<p className="py-10 text-center text-tertiary">No products match these filters.</p>}
           getRowId={(row) => row.id}
           enableColumnVisibility
           columnFilters={columnFilters}
@@ -923,8 +980,9 @@ function InlineDetailsExample() {
         Inline details (paginated data)
       </h3>
       <p className="text-sm text-tertiary">
-        Row details grow naturally. Use this non-virtualized mode for small
-        server-paginated pages.
+        Open a row with Enter, Space, or a click. The summary and details
+        share a continuous rail. Switch rows to check scroll position, or
+        enable reduced motion to skip the transition.
       </p>
       <DataTable
         columns={overviewColumns}
@@ -939,8 +997,20 @@ function InlineDetailsExample() {
           getLabel: (row) => `Details for ${row.original.name}`,
           renderDetails: (row) => (
             <div className="p-6 text-sm text-secondary">
-              Stock evidence for {row.original.name}. This area can contain
-              forms, timelines, or asynchronously loaded content.
+              {row.index === 0 ? (
+                <ul className="divide-y divide-secondary">
+                  <li className="py-2">Received · 12 units</li>
+                  <li className="py-2">Inspected · 8 units</li>
+                </ul>
+              ) : row.index === 1 ? (
+                'No stock movements recorded.'
+              ) : (
+                <table className="w-full text-left">
+                  <caption className="text-left font-medium">Stock by location</caption>
+                  <thead><tr><th>Location</th><th>Units</th></tr></thead>
+                  <tbody><tr><td>Warehouse</td><td>12</td></tr></tbody>
+                </table>
+              )}
             </div>
           ),
         }}

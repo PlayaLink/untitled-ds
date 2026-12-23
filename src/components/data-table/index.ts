@@ -12,3 +12,4 @@ export { createColumn, createSelectColumn, createActionsColumn } from './column-
 export type { FilterOption, CreateActionsColumnOptions } from './column-helpers'
 export { TableActionsBar } from './table-actions-bar'
 export type { TableAction, TableActionsBarProps } from './table-actions-bar'
+export { EditableCell, type EditableCellProps } from './editable-cell'

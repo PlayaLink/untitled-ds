@@ -66,13 +66,15 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import { cx } from '@/utils/cx'
+import { useTableHeaderSizing } from './table-header-sizing'
 import { Checkbox } from '@/components/checkbox'
 import { ButtonUtility } from '@/components/button-utility'
 import { Dropdown } from '@/components/dropdown'
 import { Icon } from '@/components/icon'
+import { anchorDisclosure, DisclosureChevron, DisclosurePanel, disclosureSummary } from './row-disclosure'
 import { Pagination, type PaginationProps } from '@/components/pagination'
 import { TableActionsBar, type TableAction } from './table-actions-bar'
-import { TableScrollContainer } from './table-scroll-container'
+import { headerBand, TableScrollContainer } from './table-scroll-container'
 import { createActionsColumn } from './column-helpers'
 import { ColumnHeaderMenu } from './column-header-menu'
 import { ColumnVisibilityDropdown, hasHideableColumns } from './column-visibility-dropdown'
@@ -145,6 +147,15 @@ interface DataTableBaseProps<TData> {
   isLoading?: boolean
   columnLabels?: DataTableColumnLabels
   emptyState?: ReactNode
+  /**
+   * 'body' keeps headers mounted for zero matches. Index-based selection is cleared
+   * when the body empties. For changing datasets, provide stable getRowId values
+   * and change selectionKey when the selection scope changes. The caller owns
+   * any external selection and must reconcile it before enabling bulk actions.
+   */
+  emptyStatePlacement?: 'replace' | 'body'
+  /** Localized live status when loading an empty table in body mode. */
+  loadingLabel?: string
   onRowSelectionChange?: (rows: TData[]) => void
   rowHeight?: number
   maxHeight?: number | string
@@ -205,7 +216,7 @@ interface DataTableBaseProps<TData> {
   ) => void
   /** Enable the column visibility manager in the header band */
   enableColumnVisibility?: boolean
-  /** Keep right-edge utility columns and the column manager visible while scrolling. Defaults to false. */
+  /** Pin right-edge utility columns. The column manager stays pinned regardless. */
   pinUtilityColumns?: boolean
   /** Controlled column visibility state (for persistence) */
   columnVisibility?: VisibilityState
@@ -250,6 +261,9 @@ export type DataTableProps<TData> = DataTableBaseProps<TData> & (
 )
 
 const ROW_ACTIONS_COLUMN_ID = 'rowActions'
+// Bound the edit target to one cell and keep linked values above it.
+const bodyCell = 'ds-body-cell relative isolate flex h-full min-w-0 items-center overflow-hidden [&:has([data-cell-editor])_a]:relative [&:has([data-cell-editor])_a]:z-10'
+
 const DEFAULT_ROW_ACTIONS_WIDTH = 64
 
 function isRowActionSeparator<TData>(
@@ -474,11 +488,13 @@ function isFirstRightPinnedColumn<TData>(
 }
 
 export function DataTable<TData>({
-  columns,
+  columns: inputColumns,
   data,
   isLoading = false,
   columnLabels,
   emptyState,
+  emptyStatePlacement = 'replace',
+  loadingLabel = 'Loading',
   onRowSelectionChange,
   rowHeight = 72,
   maxHeight = 600,
@@ -508,6 +524,7 @@ export function DataTable<TData>({
   canDragRow,
   initialSorting,
 }: DataTableProps<TData>) {
+  const columns = useTableHeaderSizing(inputColumns)
   const detailsId = useId()
   const expansionRef = useRef(rowExpansion)
   expansionRef.current = rowExpansion
@@ -535,9 +552,12 @@ export function DataTable<TData>({
         return <button type="button" data-referenceid="table-row-disclosure" id={expansion.getTriggerId?.(row)}
           aria-label={expansion.getLabel(row)} aria-expanded={expanded}
           aria-controls={expanded ? `${detailsId}-${row.id}` : undefined}
-          onClick={() => expansion.onExpandedRowChange(expanded ? null : row.id)}
-          className="mx-auto flex size-9 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-border-brand">
-          <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size="sm" />
+          onClick={event => {
+            anchorDisclosure(event.currentTarget.closest<HTMLElement>('[data-expansion-row]')!)
+            expansion.onExpandedRowChange(expanded ? null : row.id)
+          }}
+          className="mx-auto flex size-10 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-border-brand">
+          <DisclosureChevron expanded={expanded} />
         </button>
       }, { id: 'rowDetails', width: 60 }),
     ] : columnsWithRowActions
@@ -783,7 +803,16 @@ export function DataTable<TData>({
 
   const { rows } = table.getRowModel()
   const selectedRows = table.getSelectedRowModel().rows
-  const selectedCount = selectedRows.length
+  // The row model also covers client-side filters that exclude every supplied row.
+  const emptyBody = emptyStatePlacement === 'body' && rows.length === 0
+  // An index from the previous result must never select its replacement.
+  // Stable IDs can safely return after filtering; selectionKey still resets them.
+  const clearIndexSelection = emptyBody && !getRowId && Object.keys(rowSelection).length > 0
+  useEffect(() => {
+    if (clearIndexSelection) setRowSelection({})
+  }, [clearIndexSelection])
+
+  const selectedCount = emptyBody ? 0 : selectedRows.length
   const rightPinnedColumns = pinUtilityColumns
     ? getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
     : []
@@ -803,7 +832,7 @@ export function DataTable<TData>({
 
   // Initial loading state. During refreshes, keep the current table mounted so
   // open column menus and selection controls are not reset by a transient fetch.
-  if (isLoading && data.length === 0) {
+  if (!emptyBody && isLoading && data.length === 0) {
     return (
       <div
         className="flex flex-col overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs"
@@ -819,7 +848,7 @@ export function DataTable<TData>({
   }
 
   // Empty state
-  if (data.length === 0 && emptyState) {
+  if (!emptyBody && data.length === 0 && emptyState) {
     return (
       <div
         className="w-full overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs"
@@ -855,11 +884,11 @@ export function DataTable<TData>({
         role={rowExpansion ? 'cell' : undefined}
         key={cell.id}
         className={cx(
-          'flex h-full min-w-0 items-center overflow-hidden py-4',
+          bodyCell, 'py-4',
           isUtilityCol ? 'px-2' : 'px-6',
           hasExplicitWidth ? 'shrink-0' : 'flex-1',
           isRightPinned && 'sticky z-10',
-          isRightPinned && (row.getIsSelected() ? 'bg-secondary' : 'bg-primary'),
+          isRightPinned && (row.getIsSelected() || rowExpansion?.expandedRowId === row.id ? 'bg-secondary' : 'bg-primary'),
           isRightPinned &&
             isFirstRightPinnedColumn(cell.column, rightPinnedColumns) &&
             'ml-auto'
@@ -895,10 +924,10 @@ export function DataTable<TData>({
         height: useFlexLayout ? maxHeight : undefined,
       }}
       role={rowExpansion ? 'table' : undefined}
-      aria-busy={isLoading || undefined}
+      aria-busy={(isLoading && !emptyBody) || undefined}
       data-loading={isLoading ? 'true' : undefined}
       data-untitled-ds='DataTable'>
-      {isLoading && (
+      {isLoading && !emptyBody && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-3 top-3 z-20 flex size-8 items-center justify-center rounded-full bg-primary/90 shadow-sm ring-1 ring-border-secondary">
@@ -941,8 +970,23 @@ export function DataTable<TData>({
           />
         </div>
 
-        {/* Table body — row reorder path: no virtualizer, full row set, DnD context */}
-        {enableRowReorder ? (
+        {/* Anchor the message to the visible viewport even when the last column is in view. */}
+        {emptyBody ? (
+          <div className="sticky left-0 w-full" role={rowExpansion ? 'row' : undefined}>
+            <div role={rowExpansion ? 'cell' : undefined}
+              aria-colspan={rowExpansion ? table.getVisibleLeafColumns().length : undefined}>
+              {/* Keep the live region outside any aria-busy subtree while loading. */}
+              <div role="status" aria-label={isLoading ? loadingLabel : undefined}>
+                {isLoading ? (
+                  <div className="flex justify-center py-10">
+                    <span className="sr-only">{loadingLabel}</span>
+                    <Icon name="loader" size="2xl" className="animate-spin text-quaternary" />
+                  </div>
+                ) : emptyState}
+              </div>
+            </div>
+          </div>
+        ) : enableRowReorder ? (
           <DndContext
             sensors={rowSensors}
             collisionDetection={closestCenter}
@@ -982,7 +1026,7 @@ export function DataTable<TData>({
                         <div
                           key={cell.id}
                           className={cx(
-                            'flex h-full min-w-0 items-center overflow-hidden',
+                            bodyCell,
                             isDragCol ? 'justify-center px-2' : isUtilityCol ? 'px-2 py-4' : 'px-6 py-4',
                             hasExplicitWidth ? 'shrink-0' : 'flex-1',
                             isRightPinned && 'sticky z-10',
@@ -1023,17 +1067,19 @@ export function DataTable<TData>({
               const expanded = rowExpansion.expandedRowId === row.id
               return <Fragment key={row.id}>
                 <div role="row" data-referenceid="table-summary-row" data-expansion-row={row.id}
-                  className={cx('w-full min-w-max cursor-pointer border-b border-secondary',
-                    expanded ? 'bg-brand-50 dark:bg-brand-950' : 'hover:bg-secondary')}
+                  className={cx('w-full min-w-max cursor-pointer', disclosureSummary(expanded))}
                   style={{ ...layoutStyle, minHeight: rowHeight }}
                   onClick={event => {
                     if ((event.target as HTMLElement).closest('a, button, input, select, textarea, [role="button"]')) return
+                    anchorDisclosure(event.currentTarget)
                     rowExpansion.onExpandedRowChange(expanded ? null : row.id)
                   }}>
                   {renderCells(row)}
                 </div>
-                {expanded && <div role="row"><div role="cell" aria-colspan={table.getVisibleLeafColumns().length}
-                  id={`${detailsId}-${row.id}`}>{rowExpansion.renderDetails(row)}</div></div>}
+                <DisclosurePanel layout="table" expanded={expanded}
+                  columnCount={table.getVisibleLeafColumns().length} id={`${detailsId}-${row.id}`}>
+                  {expanded && rowExpansion.renderDetails(row)}
+                </DisclosurePanel>
               </Fragment>
             })}
           </div>
@@ -1128,7 +1174,7 @@ function HeaderRow<TData>({
     shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader)
   const rightPinnedColumns = pinUtilityColumns
     ? getRightPinnedUtilityColumns(table.getVisibleLeafColumns())
-    : []
+    : shouldPlaceColumnVisibilityInUtilityHeader ? [rightmostVisibleColumn] : []
   const [activeResizeColumnId, setActiveResizeColumnId] = useState<string | null>(null)
   const headerCellRefs = useRef<Record<string, RefObject<Element | null>>>({})
   const headerCellRefCallbacks = useRef<Record<string, (node: HTMLDivElement | null) => void>>({})
@@ -1404,6 +1450,14 @@ function HeaderRow<TData>({
     })
   )
 
+  const standaloneManager = shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
+    <div
+      className="sticky right-0 z-20 ml-auto flex h-full shrink-0 items-center justify-center bg-secondary"
+      style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
+      <ColumnVisibilityDropdown table={table} labels={columnLabels} />
+    </div>
+  )
+
   if (enableColumnReorder) {
     return (
       <DndContext
@@ -1416,18 +1470,9 @@ function HeaderRow<TData>({
           <div
             role={semanticRows ? 'row' : undefined}
             style={layoutStyle}
-            className="flex h-[44px] w-full min-w-max items-center border-b border-secondary bg-secondary">
+            className={cx('flex w-full min-w-max items-center', headerBand)}>
             {headerCells}
-            {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
-              <div
-                className={cx(
-                  'ml-auto flex h-full shrink-0 items-center justify-center bg-secondary',
-                  pinUtilityColumns && 'sticky right-0 z-20'
-                )}
-                style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
-                <ColumnVisibilityDropdown table={table} labels={columnLabels} />
-              </div>
-            )}
+            {standaloneManager}
           </div>
         </SortableContext>
       </DndContext>
@@ -1438,19 +1483,10 @@ function HeaderRow<TData>({
     <div
       role={semanticRows ? 'row' : undefined}
       style={layoutStyle}
-            className="flex h-[44px] w-full min-w-max items-center border-b border-secondary bg-secondary"
+      className={cx('flex w-full min-w-max items-center', headerBand)}
       data-untitled-ds='HeaderRow'>
       {headerCells}
-      {shouldShowColumnVisibility && !shouldPlaceColumnVisibilityInUtilityHeader && (
-        <div
-          className={cx(
-            'ml-auto flex h-full shrink-0 items-center justify-center bg-secondary',
-            pinUtilityColumns && 'sticky right-0 z-20'
-          )}
-          style={{ width: COLUMN_VISIBILITY_TRIGGER_CELL_WIDTH }}>
-          <ColumnVisibilityDropdown table={table} labels={columnLabels} />
-        </div>
-      )}
+      {standaloneManager}
     </div>
   );
 }

@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict')
+const path = require('node:path')
+
+const entry = require.resolve('@playalink/untitled-ds')
+console.error('CommonJS entry:', entry)
+const ds = require('@playalink/untitled-ds')
+assert.equal(entry, path.join(__dirname, 'node_modules/@playalink/untitled-ds/dist/index.cjs'))
+assert.equal(typeof ds.DataTable, 'function')
+assert.equal(ds.createColumn({ id: 'id', header: 'ID', accessor: 'id' }).id, 'id')
+console.log(JSON.stringify(Object.keys(ds).sort()))

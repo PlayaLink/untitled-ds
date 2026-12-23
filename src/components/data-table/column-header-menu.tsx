@@ -124,12 +124,11 @@ export function ColumnHeaderMenu<TData>({
       ? 'sorted descending'
       : undefined
   const filterLabel = hasActiveFilter
-    ? `${filterCount} ${filterCount === 1 ? 'filter' : 'filters'} active`
+    ? labels?.activeFilters?.(filterCount) ?? `${filterCount} ${filterCount === 1 ? 'filter' : 'filters'} active`
     : undefined
   const activeDescription = [sortLabel, filterLabel].filter(Boolean).join(', ')
-  const ariaLabel = activeDescription
-    ? `Column menu for ${label}, ${activeDescription}`
-    : labels?.columnMenu?.(label) ?? `Column menu for ${label}`
+  const menuLabel = labels?.columnMenu?.(label) ?? `Column menu for ${label}`
+  const ariaLabel = activeDescription ? `${menuLabel}, ${activeDescription}` : menuLabel
 
   const handleSort = (direction: 'asc' | 'desc') => {
     column.toggleSorting(direction === 'desc')
@@ -257,10 +256,10 @@ export function ColumnHeaderMenu<TData>({
           {canFilter && (
             <div className={styles.section} data-untitled-ds='ColumnHeaderMenuFilter'>
               <div className="flex items-center justify-between">
-                <span className={styles.sectionTitle}>Filter</span>
+                <span className={styles.sectionTitle}>{labels?.filter ?? 'Filter'}</span>
                 {hasActiveFilter && (
                   <button type="button" className={cx(styles.clearButton, 'mr-3')} onClick={handleClearFilter}>
-                    Clear
+                    {labels?.clearFilter ?? 'Clear'}
                   </button>
                 )}
               </div>

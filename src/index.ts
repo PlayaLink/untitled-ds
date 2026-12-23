@@ -194,6 +194,7 @@ export {
 } from './components/empty-state'
 
 // Data Table
+export { anchorDisclosure, DisclosureChevron, DisclosurePanel, disclosureSummary } from './components/data-table/row-disclosure'
 export { DataTable, createColumn, createSelectColumn, createActionsColumn, TableActionsBar } from './components/data-table'
 export type {
   DataTableProps,
@@ -272,3 +273,4 @@ export { useResizeObserver, useBreakpoint } from './hooks'
 export { useEditableField, type EditableFieldState, type UseEditableFieldOptions, type UseEditableFieldReturn } from './hooks'
 
 export { WizardPage, type WizardPageProps, type WizardPageStep } from './components/wizard'
+export { EditableCell, type EditableCellProps } from './components/data-table/editable-cell'

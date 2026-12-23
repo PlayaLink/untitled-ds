@@ -1,7 +1,9 @@
 'use client'
 
-import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cx } from '@/utils/cx'
+
+export const headerBand = 'h-[44px] border-b border-secondary bg-secondary'
 
 interface TableScrollContainerProps {
   children: ReactNode
@@ -14,11 +16,40 @@ interface TableScrollContainerProps {
 export function TableScrollContainer({ children, scrollRef, fillHeight, style }: TableScrollContainerProps) {
   const [edges, setEdges] = useState({ left: false, right: false, height: 0, leftInset: 0, rightInset: 0 })
 
+  const hoveredRow = useRef<HTMLElement | null>(null)
+  const rowBackdrop = useRef<HTMLDivElement>(null)
+
   useLayoutEffect(() => {
     const viewport = scrollRef.current
     if (!viewport) return
 
+    // Only mirror the vertical bounds. The backdrop stays put horizontally
+    // even when the browser moves the entire scroll layer during a bounce.
+    const positionBackdrop = () => {
+      const row = hoveredRow.current
+      const backdrop = rowBackdrop.current!
+      if (!row || !viewport.contains(row)) {
+        hoveredRow.current = null
+        backdrop.hidden = true
+        return
+      }
+      const bounds = row.getBoundingClientRect()
+      backdrop.style.top = `${bounds.top - viewport.getBoundingClientRect().top}px`
+      backdrop.style.height = `${bounds.height}px`
+      backdrop.hidden = false
+    }
+
+    const trackHover = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      const target = event.type === 'pointerout' ? event.relatedTarget : event.target
+      const row = target instanceof Element ? target.closest<HTMLElement>('[data-expansion-row]') : null
+      if (row === hoveredRow.current) return
+      hoveredRow.current = row?.closest('[data-untitled-ds="TableScrollViewport"]') === viewport ? row : null
+      positionBackdrop()
+    }
+
     const measure = () => {
+      if (hoveredRow.current) positionBackdrop()
       const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth)
       // In RTL, scrollLeft starts at zero on the right and becomes negative.
       // Clamp elastic overscroll and tolerate subpixel rounding at either end.
@@ -42,6 +73,8 @@ export function TableScrollContainer({ children, scrollRef, fillHeight, style }:
     }
 
     measure()
+    viewport.addEventListener('pointerover', trackHover)
+    viewport.addEventListener('pointerout', trackHover)
     viewport.addEventListener('scroll', measure, { passive: true })
     window.addEventListener('resize', measure)
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
@@ -51,6 +84,8 @@ export function TableScrollContainer({ children, scrollRef, fillHeight, style }:
     if (header) observer?.observe(header)
 
     return () => {
+      viewport.removeEventListener('pointerover', trackHover)
+      viewport.removeEventListener('pointerout', trackHover)
       viewport.removeEventListener('scroll', measure)
       window.removeEventListener('resize', measure)
       observer?.disconnect()
@@ -62,9 +97,29 @@ export function TableScrollContainer({ children, scrollRef, fillHeight, style }:
   return (
     <div className={cx('relative min-w-0', fillHeight && 'flex min-h-0 flex-1 flex-col')}>
       <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 overflow-hidden"
+        style={{ left: edges.leftInset, right: edges.rightInset, height: edges.height }}
+      >
+        <div
+          ref={rowBackdrop}
+          hidden
+          data-untitled-ds="TableRowBackdrop"
+          className="absolute inset-x-0 border-b border-secondary bg-secondary"
+        />
+      </div>
+      {/* Elastic scrolling can move the entire header beyond either edge.
+          Keep its surface and divider behind the viewport, outside the scroll layer. */}
+      <div
+        aria-hidden="true"
+        data-untitled-ds="TableHeaderBackdrop"
+        className={cx('pointer-events-none absolute top-0', headerBand)}
+        style={{ left: edges.leftInset, right: edges.rightInset }}
+      />
+      <div
         ref={scrollRef}
         data-untitled-ds="TableScrollViewport"
-        className={cx('overflow-auto', fillHeight && 'min-h-0 flex-1')}
+        className={cx('relative overflow-auto', fillHeight && 'min-h-0 flex-1')}
         style={style}
       >
         {children}

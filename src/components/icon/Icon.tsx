@@ -94,6 +94,7 @@ import {
   faLink,
   faLinkSlash,
   faCamera,
+  faPrint,
   faFlag,
   faArrowTrendUp,
   faArrowTrendDown,
@@ -192,6 +193,7 @@ const iconMap = {
   'link-broken': faLinkSlash, // no regular version
   'link-external': faArrowUpRightFromSquare, // no regular version
   'camera': faCamera, // no regular version
+  'printer': faPrint, // no regular version
   'grip-vertical': faGripVertical, // no regular version
   'sliders': faSliders, // no regular version
   // Trend/Chart Icons
